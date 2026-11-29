@@ -16,16 +16,6 @@ export default function OiAITopbar() {
       </div>
 
       <div className={"topbar-cta-wrap"}>
-        <a
-          href={"/voucher"}
-          className={"topbar-voucher-cta"}
-          id={"topbar-voucher-link"}
-          aria-label={"View and claim chocolate vouchers"}
-        >
-          <span className={"topbar-voucher-icon"} aria-hidden={"true"}>🎟️</span>
-          <span className={"topbar-voucher-label"}>Vouchers</span>
-        </a>
-
         <button
           type="button"
           className={"topbar-cart-cta"}
