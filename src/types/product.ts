@@ -1,4 +1,14 @@
-export type ProductCategory = "Pralines" | "Truffles" | "Dark Chocolate" | "Gift Boxes";
+export type ProductCategory =
+  | "Filled Centres"
+  | "Milk & Marble"
+  | "Crunch & Crisps"
+  | "Plain Dark"
+  | "Nutty Packs"
+  | "Pralines"
+  | "Truffles"
+  | "Dark Chocolate"
+  | "Gift Boxes"
+  | (string & {});
 
 export type Product = {
   id: string;

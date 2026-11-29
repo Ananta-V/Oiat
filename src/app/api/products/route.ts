@@ -17,7 +17,46 @@ export async function GET() {
       return NextResponse.json({ products: FALLBACK_PRODUCTS, source: "default" });
     }
 
-    return NextResponse.json({ products: data, source: "supabase" });
+    // Filter out internal rows
+    const cleanSupabase = data.filter(
+      (p: any) => p.category !== "__settings__" && p.id !== "site_settings"
+    );
+
+    // Give priority to canonical element definitions in FALLBACK_PRODUCTS
+    // as Supabase data may be outdated or missing rich attributes.
+    const fallbackMap = new Map(FALLBACK_PRODUCTS.map((p) => [String(p.id), p]));
+    const fallbackSlugMap = new Map(FALLBACK_PRODUCTS.map((p) => [p.slug, p]));
+    const seenFallbackIds = new Set<string>();
+
+    const mergedProducts = cleanSupabase.map((sp: any) => {
+      const fb = fallbackMap.get(String(sp.id)) || fallbackSlugMap.get(sp.slug);
+      if (!fb) return sp;
+      seenFallbackIds.add(String(fb.id));
+      return {
+        ...fb, // Start with verified element defaults
+        ...sp, // Apply Supabase updates (such as admin edits)
+        // Ensure core media, descriptions and categories from local elements take priority if Supabase is stale or missing
+        image: sp.image && sp.image.startsWith("/") ? sp.image : fb.image,
+        description: sp.description || fb.description,
+        ingredients: sp.ingredients || fb.ingredients,
+        notes: sp.notes || fb.notes,
+        personality: sp.personality || fb.personality,
+        tagline: sp.tagline || fb.tagline,
+        badge: sp.badge || fb.badge,
+        category: sp.category || fb.category,
+        weight: sp.weight || fb.weight,
+        price: Number(sp.price) || fb.price,
+      };
+    });
+
+    // Ensure all canonical fallback chocolates are present even if missing in Supabase
+    FALLBACK_PRODUCTS.forEach((fb) => {
+      if (!seenFallbackIds.has(String(fb.id))) {
+        mergedProducts.push(fb);
+      }
+    });
+
+    return NextResponse.json({ products: mergedProducts, source: "merged" });
   } catch {
     return NextResponse.json({ products: FALLBACK_PRODUCTS, source: "fallback" });
   }

@@ -41,6 +41,10 @@ typography:
     fontWeight: 800
     lineHeight: 1.4
     letterSpacing: "0.15em"
+  handwriting:
+    fontFamily: "'Caveat', cursive, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 500
 rounded:
   sm: "2px"
   md: "6px"

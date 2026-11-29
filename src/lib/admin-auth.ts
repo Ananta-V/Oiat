@@ -5,7 +5,7 @@ export const ADMIN_COOKIE_NAME = "oiai_admin_session";
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export function getAdminPassword(): string {
-  return process.env.ADMIN_PASSWORD || "sweetadmin2026";
+  return process.env.ADMIN_PASSWORD || "12345";
 }
 
 function getSecretKey(): string {
@@ -37,7 +37,9 @@ export function isValidAdminSession(token?: string | null): boolean {
   if (!token) return false;
   const parts = token.split(".");
   if (parts.length !== 2) return false;
-  const [timestampStr, signature] = parts;
+  const timestampStr = parts[0];
+  const signature = parts[1];
+  if (!timestampStr || !signature) return false;
   const timestamp = Number(timestampStr);
 
   if (isNaN(timestamp) || Date.now() - timestamp > SESSION_DURATION_MS || timestamp > Date.now() + 60000) {

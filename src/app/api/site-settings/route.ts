@@ -23,11 +23,20 @@ const DEFAULT_SAMPLE_OPTIONS = [
   "Chocolate I tried (A little sample)",
 ];
 
+const DEFAULT_CATEGORIES = [
+  "Filled Centres",
+  "Milk & Marble",
+  "Crunch & Crisps",
+  "Plain Dark",
+  "Nutty Packs",
+];
+
 const DEFAULT_SITE_SETTINGS = {
   whatsapp: "+91 63036 48554",
   instagram: "@oiai.chocolates",
   email: "hello@oiaichocolates.com",
   sampleOptions: DEFAULT_SAMPLE_OPTIONS,
+  categories: DEFAULT_CATEGORIES,
 };
 
 export async function GET() {
@@ -53,6 +62,10 @@ export async function GET() {
           Array.isArray(parsed.sampleOptions) && parsed.sampleOptions.length > 0
             ? parsed.sampleOptions
             : DEFAULT_SAMPLE_OPTIONS,
+        categories:
+          Array.isArray(parsed.categories) && parsed.categories.length > 0
+            ? parsed.categories
+            : DEFAULT_CATEGORIES,
       });
     } catch {
       return NextResponse.json(DEFAULT_SITE_SETTINGS);
@@ -78,6 +91,10 @@ export async function POST(request: Request) {
         Array.isArray(body.sampleOptions) && body.sampleOptions.length > 0
           ? body.sampleOptions.map((s: any) => String(s).trim()).filter(Boolean)
           : DEFAULT_SAMPLE_OPTIONS,
+      categories:
+        Array.isArray(body.categories) && body.categories.length > 0
+          ? Array.from(new Set(body.categories.map((c: any) => String(c).trim()).filter(Boolean)))
+          : DEFAULT_CATEGORIES,
     };
 
     const supabase = getSupabaseAdmin();

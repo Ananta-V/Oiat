@@ -29,11 +29,39 @@ export async function GET() {
       (p: any) => p.category !== "__settings__" && p.id !== "site_settings"
     );
 
-    if (cleanProducts.length === 0) {
-      return NextResponse.json({ products: FALLBACK_PRODUCTS, tableMissing: false, isDefault: true });
-    }
+    // Merge fallback products with cleanProducts so canonical elements take priority
+    // over outdated or missing fields in Supabase
+    const fallbackMap = new Map(FALLBACK_PRODUCTS.map((p) => [String(p.id), p]));
+    const fallbackSlugMap = new Map(FALLBACK_PRODUCTS.map((p) => [p.slug, p]));
+    const seenFallbackIds = new Set<string>();
 
-    return NextResponse.json({ products: cleanProducts, tableMissing: false, isDefault: false });
+    const mergedProducts = cleanProducts.map((sp: any) => {
+      const fb = fallbackMap.get(String(sp.id)) || fallbackSlugMap.get(sp.slug);
+      if (!fb) return sp;
+      seenFallbackIds.add(String(fb.id));
+      return {
+        ...fb,
+        ...sp,
+        image: sp.image && sp.image.startsWith("/") ? sp.image : fb.image,
+        description: sp.description || fb.description,
+        ingredients: sp.ingredients || fb.ingredients,
+        notes: sp.notes || fb.notes,
+        personality: sp.personality || fb.personality,
+        tagline: sp.tagline || fb.tagline,
+        badge: sp.badge || fb.badge,
+        category: sp.category || fb.category,
+        weight: sp.weight || fb.weight,
+        price: Number(sp.price) || fb.price,
+      };
+    });
+
+    FALLBACK_PRODUCTS.forEach((fb) => {
+      if (!seenFallbackIds.has(String(fb.id))) {
+        mergedProducts.push(fb);
+      }
+    });
+
+    return NextResponse.json({ products: mergedProducts, tableMissing: false, isDefault: false });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -73,13 +101,53 @@ export async function POST(request: Request) {
     }
 
     const supabase = getSupabaseAdmin();
+
+    // Sanitize payload to valid columns in Supabase
+    const allowedColumns = [
+      "id",
+      "name",
+      "slug",
+      "price",
+      "category",
+      "kind",
+      "tagline",
+      "personality",
+      "description",
+      "ingredients",
+      "notes",
+      "badge",
+      "image",
+      "weight",
+      "rating",
+      "review_count",
+      "is_active",
+    ];
+
+    const payload: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    };
+
+    for (const col of allowedColumns) {
+      if (body[col] !== undefined) {
+        payload[col] = body[col];
+      }
+    }
+
+    payload.price = Math.max(0, parseInt(String(body.price), 10) || 0);
+    payload.category = String(payload.category || "Filled Centres").trim();
+    if (!payload.slug || !String(payload.slug).trim()) {
+      payload.slug = String(body.name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || `chocolate-${Date.now()}`;
+    }
+    if (payload.is_active === undefined) {
+      payload.is_active = true;
+    }
+
     const { data, error } = await supabase
       .from("products")
-      .upsert({
-        ...body,
-        price: Number(body.price),
-        updated_at: new Date().toISOString(),
-      })
+      .upsert(payload)
       .select()
       .single();
 

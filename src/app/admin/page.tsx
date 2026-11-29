@@ -101,12 +101,67 @@ export default function AdminPage() {
   const [isLoadingData, setIsLoadingData] = useState(false);
 
   // Tabs & filters
-  const [activeTab, setActiveTab] = useState<"products" | "orders" | "feedback" | "settings">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "orders" | "feedback" | "settings" | "vouchers">("products");
   const [searchQuery, setSearchQuery] = useState("");
   const [ratingFilter, setRatingFilter] = useState("all");
   const [contextFilter, setContextFilter] = useState("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [productSearch, setProductSearch] = useState("");
+
+  // Vouchers state
+  const [vouchers, setVouchers] = useState<{
+    id: string;
+    code: string;
+    discountType: "percentage" | "fixed";
+    discountValue: number;
+    minOrderAmount: number;
+    maxDiscount?: number | null;
+    maxClaims?: number | null;
+    claimsCount?: number;
+    description?: string;
+    isActive: boolean;
+    usageCount?: number;
+    createdAt?: string;
+  }[]>([]);
+  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
+  const [editingVoucher, setEditingVoucher] = useState<{
+    id: string;
+    code: string;
+    discountType: "percentage" | "fixed";
+    discountValue: number;
+    minOrderAmount: number;
+    maxDiscount?: number | null;
+    maxClaims?: number | null;
+    claimsCount?: number;
+    description?: string;
+    isActive: boolean;
+  } | null>(null);
+  const [isSavingVoucher, setIsSavingVoucher] = useState(false);
+  const [voucherForm, setVoucherForm] = useState({
+    code: "",
+    discountType: "percentage" as "percentage" | "fixed",
+    discountValue: 20,
+    minOrderAmount: 499,
+    maxDiscount: 200 as number | null,
+    maxClaims: 30 as number | null,
+    description: "",
+    isActive: true,
+  });
+
+  // Claimed vouchers state
+  const [claimedVouchers, setClaimedVouchers] = useState<{
+    id: string;
+    customerName: string;
+    customerEmail: string;
+    voucherCode: string;
+    discountSummary: string;
+    claimedAt: string;
+    status: "active" | "scratched";
+    scratchedAt?: string;
+    notes?: string;
+  }[]>([]);
+  const [claimSearch, setClaimSearch] = useState("");
+  const [isScratchingClaimId, setIsScratchingClaimId] = useState<string | null>(null);
 
   // Site settings state (Footer contact links & sample dropdown options)
   const [siteSettings, setSiteSettings] = useState<{
@@ -153,11 +208,13 @@ export default function AdminPage() {
   const [renameToCat, setRenameToCat] = useState("");
   const [isRenamingCat, setIsRenamingCat] = useState(false);
   const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [isNewCatMode, setIsNewCatMode] = useState(false);
+  const [inlineNewCat, setInlineNewCat] = useState("");
 
   // Order viewing modal state
   const [viewingOrder, setViewingOrder] = useState<OrderItem | null>(null);
 
-  // Load custom categories from local storage
+  // Load custom categories from local storage and site-settings
   useEffect(() => {
     try {
       const stored = localStorage.getItem("oiai-admin-categories");
@@ -179,6 +236,7 @@ export default function AdminPage() {
       loadProducts();
       loadOrders();
       loadFeedbacks();
+      loadVouchers();
     }, 5000);
     return () => clearInterval(interval);
   }, [isAuthenticated]);
@@ -199,7 +257,7 @@ export default function AdminPage() {
       } else {
         setStats(data.stats);
       }
-      await Promise.all([loadProducts(), loadOrders(), loadFeedbacks(), loadSettings()]);
+      await Promise.all([loadProducts(), loadOrders(), loadFeedbacks(), loadSettings(), loadVouchers()]);
     } catch (err) {
       console.error(err);
       setIsAuthenticated(false);
@@ -221,6 +279,13 @@ export default function AdminPage() {
             ? data.sampleOptions
             : prev.sampleOptions,
         }));
+        if (Array.isArray(data.categories) && data.categories.length > 0) {
+          setCustomCategories(prev => {
+            const combined = Array.from(new Set([...prev, ...data.categories]));
+            try { localStorage.setItem("oiai-admin-categories", JSON.stringify(combined)); } catch (_) {}
+            return combined;
+          });
+        }
       }
     } catch (e) {
       console.error("Failed loading site settings", e);
@@ -310,6 +375,181 @@ export default function AdminPage() {
     }
   }
 
+  async function loadVouchers() {
+    try {
+      const res = await fetch("/api/admin/vouchers");
+      const data = await res.json();
+      if (data.vouchers) {
+        setVouchers(data.vouchers);
+      }
+    } catch (e) {
+      console.error("Failed loading vouchers", e);
+    }
+    loadClaimedVouchers();
+  }
+
+  async function loadClaimedVouchers() {
+    try {
+      const res = await fetch("/api/admin/vouchers/claims");
+      const data = await res.json();
+      if (data.claims) {
+        setClaimedVouchers(data.claims);
+      }
+    } catch (e) {
+      console.error("Failed loading claimed vouchers", e);
+    }
+  }
+
+  async function handleScratchClaim(claim: {
+    id: string;
+    customerName: string;
+    customerEmail: string;
+    voucherCode: string;
+  }) {
+    if (!confirm(`Scratch off voucher ${claim.voucherCode} for ${claim.customerName} (${claim.customerEmail})? This marks it as redeemed so it cannot be used again.`)) {
+      return;
+    }
+
+    setIsScratchingClaimId(claim.id);
+    try {
+      const res = await fetch("/api/admin/vouchers/claims", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: claim.id,
+          action: "scratch",
+          notes: `Scratched off for ${claim.customerName}`,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to scratch off voucher.");
+      }
+
+      await loadClaimedVouchers();
+      alert(`Voucher ${claim.voucherCode} for ${claim.customerName} marked as Scratched Off! ✂️`);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Error scratching off voucher.");
+    } finally {
+      setIsScratchingClaimId(null);
+    }
+  }
+
+  async function handleRestoreClaim(claim: {
+    id: string;
+    customerName: string;
+    customerEmail: string;
+    voucherCode: string;
+  }) {
+    setIsScratchingClaimId(claim.id);
+    try {
+      const res = await fetch("/api/admin/vouchers/claims", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: claim.id, action: "restore" }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to restore voucher.");
+      }
+
+      await loadClaimedVouchers();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Error restoring voucher.");
+    } finally {
+      setIsScratchingClaimId(null);
+    }
+  }
+
+  function handleOpenCreateVoucher() {
+    setEditingVoucher(null);
+    setVoucherForm({
+      code: `OOPS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+      discountType: "percentage",
+      discountValue: 20,
+      minOrderAmount: 499,
+      maxDiscount: 200,
+      maxClaims: 30,
+      description: "20% OFF on handcrafted chocolates",
+      isActive: true,
+    });
+    setIsVoucherModalOpen(true);
+  }
+
+  function handleOpenEditVoucher(v: any) {
+    setEditingVoucher(v);
+    setVoucherForm({
+      code: v.code,
+      discountType: v.discountType,
+      discountValue: v.discountValue,
+      minOrderAmount: v.minOrderAmount,
+      maxDiscount: v.maxDiscount || null,
+      maxClaims: v.maxClaims ?? 30,
+      description: v.description || "",
+      isActive: v.isActive,
+    });
+    setIsVoucherModalOpen(true);
+  }
+
+  async function handleSaveVoucher(e: React.FormEvent) {
+    e.preventDefault();
+    setIsSavingVoucher(true);
+
+    try {
+      const method = editingVoucher ? "PUT" : "POST";
+      const payload = editingVoucher
+        ? { id: editingVoucher.id, ...voucherForm }
+        : voucherForm;
+
+      const res = await fetch("/api/admin/vouchers", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to save voucher.");
+      }
+
+      await loadVouchers();
+      setIsVoucherModalOpen(false);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to save voucher.";
+      alert(msg);
+    } finally {
+      setIsSavingVoucher(false);
+    }
+  }
+
+  async function handleToggleVoucher(v: any) {
+    try {
+      await fetch("/api/admin/vouchers", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: v.id, isActive: !v.isActive }),
+      });
+      await loadVouchers();
+    } catch (err) {
+      console.error("Failed toggling voucher", err);
+    }
+  }
+
+  async function handleDeleteVoucher(v: any) {
+    if (!confirm(`Are you sure you want to delete voucher ${v.code}?`)) return;
+
+    try {
+      await fetch(`/api/admin/vouchers?id=${encodeURIComponent(v.id)}`, {
+        method: "DELETE",
+      });
+      await loadVouchers();
+    } catch (err) {
+      console.error("Failed deleting voucher", err);
+    }
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
@@ -350,10 +590,35 @@ export default function AdminPage() {
     setIsSavingProduct(true);
 
     try {
+      const trimmedCat = (editingProduct.category || "Filled Centres").trim();
+      const safeSlug = (editingProduct.slug && editingProduct.slug.trim())
+        ? editingProduct.slug.trim()
+        : editingProduct.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `chocolate-${Date.now()}`;
+
+      // Automatically register new custom category to customCategories and persist
+      if (trimmedCat && !allCategories.includes(trimmedCat)) {
+        const updatedCats = Array.from(new Set([...customCategories, trimmedCat]));
+        setCustomCategories(updatedCats);
+        try { localStorage.setItem("oiai-admin-categories", JSON.stringify(updatedCats)); } catch (_) {}
+        try {
+          fetch("/api/site-settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...siteSettings, categories: updatedCats }),
+          }).catch(() => {});
+        } catch (_) {}
+      }
+
+      const productToSave = {
+        ...editingProduct,
+        category: trimmedCat,
+        slug: safeSlug,
+      };
+
       const res = await fetch("/api/admin/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingProduct),
+        body: JSON.stringify(productToSave),
       });
 
       if (!res.ok) {
@@ -364,6 +629,8 @@ export default function AdminPage() {
 
       await loadProducts();
       setEditingProduct(null);
+      setIsNewCatMode(false);
+      setInlineNewCat("");
     } catch (err) {
       console.error(err);
       alert("Error saving product changes");
@@ -420,7 +687,7 @@ export default function AdminPage() {
     }
   }
 
-  function handleCreateCategory() {
+  async function handleCreateCategory() {
     const trimmed = newCatName.trim();
     if (!trimmed) {
       alert("Please enter a category name");
@@ -436,7 +703,34 @@ export default function AdminPage() {
       localStorage.setItem("oiai-admin-categories", JSON.stringify(updated));
     } catch (_) {}
     setNewCatName("");
+    try {
+      await fetch("/api/site-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...siteSettings, categories: updated }),
+      });
+    } catch (_) {}
     alert(`Category "${trimmed}" created! You can now select it when adding or editing products.`);
+  }
+
+  async function handleDeleteCategory(catToDelete: string) {
+    const inUse = products.filter((p) => p.category === catToDelete).length;
+    if (inUse > 0) {
+      alert(`Category "${catToDelete}" is currently assigned to ${inUse} product(s). Please reassign those products before removing it.`);
+      return;
+    }
+    const updated = customCategories.filter((c) => c !== catToDelete);
+    setCustomCategories(updated);
+    try {
+      localStorage.setItem("oiai-admin-categories", JSON.stringify(updated));
+    } catch (_) {}
+    try {
+      await fetch("/api/site-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...siteSettings, categories: updated }),
+      });
+    } catch (_) {}
   }
 
   async function handleRenameCategory() {
@@ -464,12 +758,19 @@ export default function AdminPage() {
         throw new Error(data.error || "Failed renaming category");
       }
 
-      // Update customCategories in state & local storage
+      // Update customCategories in state, local storage, and site-settings
       const updatedCats = customCategories.map((c) => (c === from ? to : c));
       if (!updatedCats.includes(to)) updatedCats.push(to);
       setCustomCategories(updatedCats);
       try {
         localStorage.setItem("oiai-admin-categories", JSON.stringify(updatedCats));
+      } catch (_) {}
+      try {
+        fetch("/api/site-settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...siteSettings, categories: updatedCats }),
+        }).catch(() => {});
       } catch (_) {}
 
       await loadProducts();
@@ -753,6 +1054,16 @@ export default function AdminPage() {
             <Settings size={15} />
             <span>Settings &amp; Samples</span>
           </button>
+
+          <button
+            type="button"
+            className={`admin-tab ${activeTab === "vouchers" ? "active" : ""}`}
+            onClick={() => setActiveTab("vouchers")}
+          >
+            <Tag size={15} />
+            <span>Vouchers</span>
+            <span className="admin-tab-count">{vouchers.length}</span>
+          </button>
         </div>
 
         {/* ================= TAB 1: PRODUCTS ================= */}
@@ -784,6 +1095,8 @@ export default function AdminPage() {
               <div className="admin-toolbar-right">
                 <button
                   onClick={() => {
+                    setIsNewCatMode(false);
+                    setInlineNewCat("");
                     setEditingProduct({
                       id: String(Date.now()),
                       name: "",
@@ -886,6 +1199,43 @@ export default function AdminPage() {
                     </button>
                   </div>
                 </div>
+
+                <div style={{ width: "100%", marginTop: 12, paddingTop: 10, borderTop: "1px solid rgba(198, 161, 91, 0.15)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 11, color: "rgba(223, 197, 139, 0.8)", fontWeight: 600 }}>Active Categories:</span>
+                  {allCategories.map((cat) => {
+                    const pCount = products.filter((p) => p.category === cat).length;
+                    const isCustom = customCategories.includes(cat);
+                    return (
+                      <span
+                        key={cat}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          background: "rgba(198, 161, 91, 0.1)",
+                          border: "1px solid rgba(198, 161, 91, 0.25)",
+                          padding: "3px 8px",
+                          borderRadius: 12,
+                          fontSize: 11,
+                          color: "#f4e7cc",
+                        }}
+                      >
+                        <span>{cat}</span>
+                        <span style={{ fontSize: 10, background: "rgba(0,0,0,0.3)", padding: "1px 5px", borderRadius: 8, color: "#dfc58b" }}>{pCount}</span>
+                        {isCustom && pCount === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(cat)}
+                            style={{ background: "none", border: "none", color: "#e57373", cursor: "pointer", padding: "0 2px", fontSize: 12, lineHeight: 1 }}
+                            title={`Remove unused category "${cat}"`}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -936,6 +1286,8 @@ export default function AdminPage() {
                           className="admin-btn-outline"
                           style={{ padding: "4px 10px", fontSize: 11 }}
                           onClick={() => {
+                            setIsNewCatMode(false);
+                            setInlineNewCat("");
                             setEditingProduct(p);
                             setProductModalTab("card");
                           }}
@@ -1341,6 +1693,311 @@ export default function AdminPage() {
             </div>
           </section>
         )}
+
+        {/* ================= TAB 5: VOUCHERS ================= */}
+        {activeTab === "vouchers" && (
+          <section>
+            <div className="admin-toolbar">
+              <div className="admin-toolbar-left">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 18, color: "#f6f0e6" }}>Promotions &amp; Vouchers</h2>
+                  <p style={{ margin: "2px 0 0", fontSize: 13, color: "#ad9a89" }}>
+                    Create and manage discount codes for your customers
+                  </p>
+                </div>
+              </div>
+
+              <div className="admin-toolbar-right">
+                <button
+                  type="button"
+                  className="admin-btn-primary"
+                  onClick={handleOpenCreateVoucher}
+                >
+                  <Plus size={15} />
+                  <span>New Voucher</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="admin-card">
+              <div className="admin-table-wrapper">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Voucher Code</th>
+                      <th>Type &amp; Discount</th>
+                      <th>Min Order</th>
+                      <th>Max Cap</th>
+                      <th>Claim Limit</th>
+                      <th>Description</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: "right" }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vouchers.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} style={{ textAlign: "center", padding: "40px 0", color: "#ad9a89" }}>
+                          No vouchers created yet. Click "New Voucher" above to add one.
+                        </td>
+                      </tr>
+                    ) : (
+                      vouchers.map((v) => (
+                        <tr key={v.id || v.code}>
+                          <td>
+                            <strong style={{ color: "#dfc58b", letterSpacing: "0.05em", fontFamily: "monospace", fontSize: 14 }}>
+                              {v.code}
+                            </strong>
+                          </td>
+                          <td>
+                            <span
+                              style={{
+                                color: v.discountType === "percentage" ? "#00e676" : "#f6f0e6",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {v.discountType === "percentage" ? `${v.discountValue}% OFF` : `₹${v.discountValue} OFF`}
+                            </span>
+                          </td>
+                          <td>₹{v.minOrderAmount}</td>
+                          <td>{v.maxDiscount ? `₹${v.maxDiscount}` : "None"}</td>
+                          <td>
+                            {(() => {
+                              const limit = v.maxClaims;
+                              const count = v.claimsCount || 0;
+                              const isExhausted = Boolean(limit && count >= limit);
+                              return (
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                  <span
+                                    style={{
+                                      fontFamily: "monospace",
+                                      fontWeight: 700,
+                                      fontSize: 12,
+                                      color: isExhausted ? "#ff8b8b" : "#dfc58b",
+                                    }}
+                                  >
+                                    {count} / {limit ?? "∞"}
+                                  </span>
+                                  {isExhausted && (
+                                    <span
+                                      style={{
+                                        fontSize: 10,
+                                        padding: "1px 6px",
+                                        borderRadius: 4,
+                                        background: "rgba(220, 53, 69, 0.2)",
+                                        color: "#ff8b8b",
+                                        fontWeight: 600,
+                                      }}
+                                    >
+                                      Full
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </td>
+                          <td style={{ color: "#ad9a89", fontSize: 12, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {v.description || "—"}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleVoucher(v)}
+                              className={`admin-badge ${v.isActive ? "admin-badge-success" : "admin-badge-neutral"}`}
+                              style={{ cursor: "pointer", border: "none" }}
+                            >
+                              {v.isActive ? "Active" : "Inactive"}
+                            </button>
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            <div style={{ display: "inline-flex", gap: 8 }}>
+                              <button
+                                type="button"
+                                className="admin-btn-secondary"
+                                style={{ padding: "6px 10px", height: "auto" }}
+                                onClick={() => handleOpenEditVoucher(v)}
+                                title="Edit voucher"
+                              >
+                                <Edit size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-btn-danger"
+                                style={{ padding: "6px 10px", height: "auto" }}
+                                onClick={() => handleDeleteVoucher(v)}
+                                title="Delete voucher"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* ================= SECTION: CLAIMED VOUCHERS ================= */}
+            <div className="admin-card" style={{ marginTop: 24 }}>
+              <div
+                className="admin-card-header"
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <h3 style={{ margin: 0, fontSize: 16, color: "#f6f0e6" }}>Claimed Vouchers 🎟️</h3>
+                    <span className="admin-badge-gold">
+                      {claimedVouchers.filter((c) => c.status === "active").length} active claims
+                    </span>
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "#ad9a89" }}>
+                    Active customer claims showing customer name, email, voucher code, and claimed date. Review their WhatsApp message and click <strong>&quot;Scratch Off ✂️&quot;</strong> to mark the voucher as redeemed so it cannot be used again.
+                  </p>
+                </div>
+
+                <div style={{ display: "flex", gap: 8, alignItems: "center", width: "100%", maxWidth: 360 }}>
+                  <input
+                    type="text"
+                    className="admin-search-input"
+                    placeholder="Search by name, email or code…"
+                    value={claimSearch}
+                    onChange={(e) => setClaimSearch(e.target.value)}
+                    style={{ width: "100%", height: 38 }}
+                  />
+                </div>
+              </div>
+
+              {/* TABLE OF CLAIMED VOUCHERS */}
+              <div className="admin-table-wrapper" style={{ marginTop: 14 }}>
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Customer Name</th>
+                      <th>Email</th>
+                      <th>Voucher Code</th>
+                      <th>Discount Terms</th>
+                      <th>Claimed Date</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: "right" }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(() => {
+                      const filtered = claimedVouchers.filter((c) => {
+                        if (!claimSearch.trim()) return true;
+                        const q = claimSearch.toLowerCase();
+                        return (
+                          c.customerName.toLowerCase().includes(q) ||
+                          c.customerEmail.toLowerCase().includes(q) ||
+                          c.voucherCode.toLowerCase().includes(q)
+                        );
+                      });
+
+                      if (filtered.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={7} style={{ textAlign: "center", padding: "28px 0", color: "#ad9a89" }}>
+                              {claimSearch ? "No claimed vouchers match your search." : "No customer claims yet. When users claim vouchers on /voucher, they will appear here."}
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      return filtered.map((c) => {
+                        const isScratched = c.status === "scratched";
+
+                        return (
+                          <tr key={c.id}>
+                            <td>
+                              <strong style={{ color: "#f6f0e6", fontSize: 13 }}>{c.customerName}</strong>
+                            </td>
+                            <td>
+                              <span style={{ color: "#dfc58b", fontFamily: "monospace", fontSize: 12 }}>
+                                {c.customerEmail}
+                              </span>
+                            </td>
+                            <td>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "3px 8px",
+                                  borderRadius: 4,
+                                  fontFamily: "monospace",
+                                  fontWeight: 800,
+                                  fontSize: 12,
+                                  letterSpacing: 0.5,
+                                  background: isScratched ? "rgba(220, 53, 69, 0.15)" : "rgba(0, 200, 83, 0.15)",
+                                  color: isScratched ? "#ff8b8b" : "#00e676",
+                                  textDecoration: isScratched ? "line-through" : "none",
+                                }}
+                              >
+                                {c.voucherCode}
+                              </span>
+                            </td>
+                            <td style={{ color: "#ad9a89", fontSize: 12 }}>
+                              {c.discountSummary}
+                            </td>
+                            <td style={{ color: "#ad9a89", fontSize: 12 }}>
+                              {new Date(c.claimedAt).toLocaleString("en-IN", {
+                                dateStyle: "short",
+                                timeStyle: "short",
+                              })}
+                            </td>
+                            <td>
+                              {isScratched ? (
+                                <span className="admin-badge-scratched">
+                                  ✂️ Scratched Off
+                                </span>
+                              ) : (
+                                <span className="admin-badge-gold">
+                                  Active Claim
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ textAlign: "right" }}>
+                              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                                {!isScratched ? (
+                                  <button
+                                    type="button"
+                                    className="admin-btn-scratch"
+                                    onClick={() => handleScratchClaim(c)}
+                                    disabled={isScratchingClaimId === c.id}
+                                    title="Scratch off this customer's voucher so it cannot be used again"
+                                  >
+                                    <span>{isScratchingClaimId === c.id ? "Scratching…" : "Scratch Off ✂️"}</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="admin-btn-secondary"
+                                    style={{ padding: "5px 10px", fontSize: 11, height: "auto" }}
+                                    onClick={() => handleRestoreClaim(c)}
+                                    disabled={isScratchingClaimId === c.id}
+                                    title="Restore voucher back to active"
+                                  >
+                                    ↺ Restore
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* ================= 2-PANEL ORDER DETAILS & VERIFICATION MODAL ================= */}
@@ -1569,17 +2226,65 @@ export default function AdminPage() {
 
                   <div className="admin-form-row">
                     <div className="admin-form-group">
-                      <label>Category *</label>
-                      <select
-                        className="admin-input"
-                        value={editingProduct.category}
-                        onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
-                        required
-                      >
-                        {allCategories.map((cat) => (
-                          <option key={cat} value={cat}>{cat}</option>
-                        ))}
-                      </select>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                        <label style={{ margin: 0 }}>Category *</label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !isNewCatMode;
+                            setIsNewCatMode(next);
+                            if (next) {
+                              setInlineNewCat("");
+                            } else {
+                              setEditingProduct({ ...editingProduct, category: allCategories[0] || "Filled Centres" });
+                            }
+                          }}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: "#dfc58b",
+                            fontSize: 11,
+                            cursor: "pointer",
+                            textDecoration: "underline",
+                            padding: 0,
+                          }}
+                        >
+                          {isNewCatMode ? "← Choose from existing" : "+ Enter new category"}
+                        </button>
+                      </div>
+                      {isNewCatMode ? (
+                        <input
+                          type="text"
+                          className="admin-input"
+                          placeholder="e.g. Seasonal Bonbons"
+                          value={inlineNewCat}
+                          onChange={(e) => {
+                            setInlineNewCat(e.target.value);
+                            setEditingProduct({ ...editingProduct, category: e.target.value });
+                          }}
+                          autoFocus
+                          required
+                        />
+                      ) : (
+                        <select
+                          className="admin-input"
+                          value={editingProduct.category}
+                          onChange={(e) => {
+                            if (e.target.value === "__new_inline__") {
+                              setIsNewCatMode(true);
+                              setInlineNewCat("");
+                            } else {
+                              setEditingProduct({ ...editingProduct, category: e.target.value });
+                            }
+                          }}
+                          required
+                        >
+                          {allCategories.map((cat) => (
+                            <option key={cat} value={cat}>{cat}</option>
+                          ))}
+                          <option value="__new_inline__">+ Add New Category…</option>
+                        </select>
+                      )}
                     </div>
                     <div className="admin-form-group">
                       <label>Sub-Kind / Headline</label>
@@ -1756,6 +2461,180 @@ export default function AdminPage() {
                   onClick={() => setEditingProduct(null)}
                 >
                   Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* ================= VOUCHER CREATE / EDIT MODAL ================= */}
+      {isVoucherModalOpen && (
+        <div className="admin-modal-backdrop" onClick={() => setIsVoucherModalOpen(false)}>
+          <div className="admin-modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <div>
+                <h3>{editingVoucher ? "Edit Voucher" : "Create New Voucher"}</h3>
+                <span style={{ fontSize: 13, color: "#ad9a89" }}>Configure customer discount terms</span>
+              </div>
+              <button
+                type="button"
+                className="admin-modal-close"
+                onClick={() => setIsVoucherModalOpen(false)}
+                style={{ position: "static" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveVoucher} className="admin-login-form" style={{ marginTop: 16 }}>
+              <div className="admin-form-group">
+                <label>Voucher Code *</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={voucherForm.code}
+                    onChange={(e) => setVoucherForm({ ...voucherForm, code: e.target.value.toUpperCase() })}
+                    placeholder="e.g. OOPS-SPECIAL20"
+                    required
+                    style={{ textTransform: "uppercase" }}
+                  />
+                  <button
+                    type="button"
+                    className="admin-btn-secondary"
+                    style={{ whiteSpace: "nowrap", height: 46 }}
+                    onClick={() =>
+                      setVoucherForm({
+                        ...voucherForm,
+                        code: `OOPS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+                      })
+                    }
+                  >
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              <div className="admin-form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <div className="admin-form-group">
+                  <label>Discount Type</label>
+                  <select
+                    className="admin-input"
+                    value={voucherForm.discountType}
+                    onChange={(e) =>
+                      setVoucherForm({
+                        ...voucherForm,
+                        discountType: e.target.value as "percentage" | "fixed",
+                      })
+                    }
+                  >
+                    <option value="percentage">Percentage (%)</option>
+                    <option value="fixed">Fixed Amount (₹)</option>
+                  </select>
+                </div>
+
+                <div className="admin-form-group">
+                  <label>
+                    {voucherForm.discountType === "percentage" ? "Discount % *" : "Discount ₹ *"}
+                  </label>
+                  <input
+                    type="number"
+                    className="admin-input"
+                    min="1"
+                    value={voucherForm.discountValue}
+                    onChange={(e) => setVoucherForm({ ...voucherForm, discountValue: Number(e.target.value) })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="admin-form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <div className="admin-form-group">
+                  <label>Min. Order Amount (₹)</label>
+                  <input
+                    type="number"
+                    className="admin-input"
+                    min="0"
+                    value={voucherForm.minOrderAmount}
+                    onChange={(e) => setVoucherForm({ ...voucherForm, minOrderAmount: Number(e.target.value) })}
+                    placeholder="0"
+                  />
+                </div>
+
+                <div className="admin-form-group">
+                  <label>Max. Discount Cap (₹)</label>
+                  <input
+                    type="number"
+                    className="admin-input"
+                    min="0"
+                    value={voucherForm.maxDiscount ?? ""}
+                    onChange={(e) =>
+                      setVoucherForm({
+                        ...voucherForm,
+                        maxDiscount: e.target.value ? Number(e.target.value) : null,
+                      })
+                    }
+                    placeholder="Optional (e.g. 200)"
+                    disabled={voucherForm.discountType === "fixed"}
+                  />
+                </div>
+              </div>
+
+              <div className="admin-form-group">
+                <label>Claim Limit (Max People who can claim) *</label>
+                <input
+                  type="number"
+                  className="admin-input"
+                  min="1"
+                  value={voucherForm.maxClaims ?? ""}
+                  onChange={(e) =>
+                    setVoucherForm({
+                      ...voucherForm,
+                      maxClaims: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                  placeholder="e.g. 30"
+                  required
+                />
+                <small style={{ fontSize: 11, color: "#ad9a89", marginTop: 4 }}>
+                  Total claim limit (e.g. 30). Once 30 people claim it, it automatically goes off.
+                </small>
+              </div>
+
+              <div className="admin-form-group">
+                <label>Description / Note</label>
+                <input
+                  type="text"
+                  className="admin-input"
+                  value={voucherForm.description}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, description: e.target.value })}
+                  placeholder="e.g. 20% OFF on handcrafted chocolates"
+                />
+              </div>
+
+              <div className="admin-form-group" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <input
+                  type="checkbox"
+                  id="voucher-active-toggle"
+                  checked={voucherForm.isActive}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, isActive: e.target.checked })}
+                  style={{ width: 18, height: 18, cursor: "pointer" }}
+                />
+                <label htmlFor="voucher-active-toggle" style={{ margin: 0, cursor: "pointer", textTransform: "none" }}>
+                  Active and claimable by customers
+                </label>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => setIsVoucherModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="admin-login-btn" style={{ width: "auto", padding: "0 24px" }} disabled={isSavingVoucher}>
+                  {isSavingVoucher ? "Saving..." : editingVoucher ? "Update Voucher" : "Create Voucher"}
                 </button>
               </div>
             </form>

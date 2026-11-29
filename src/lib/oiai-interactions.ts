@@ -24,15 +24,17 @@ export function initializeOiAI() {
   const freeDeliveryAt = 799;
   const fallbackPhoto = OIAI_IMAGES.dark;
 
-  let PRODUCTS = [
-    { id: 1, name: 'Almond Crunch', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Shy, romantic, full of surprises', tagline: 'A little nut. A lot of feelings.', ingredients: 'Dark chocolate shell with a roasted almond in the centre', filter: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'A NUTTY LITTLE SECRET', desc: 'Handcrafted rich chocolate shell filled with a whole roasted crunchy almond in the center.', notes: 'Roasted almond centre · smooth chocolate shell', image: '/images/oiai/almond-crunch.jpg', tint: '#a56842' },
-    { id: 2, name: 'Cashew Dream', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Bold, addictive, impossible to resist', tagline: 'You said just one. We both know.', ingredients: 'Dark chocolate with a whole roasted cashew in the centre', filter: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'COCOA MEETS CRUNCH', desc: 'Deep dark chocolate domes wrapped around whole roasted golden cashews.', notes: 'Dark chocolate · roasted cashew centre', image: '/images/oiai/cashew-dream.jpg', tint: '#5a2918' },
-    { id: 3, name: 'Nutella Treat', price: 379, weight: 'Box of 6 pieces (125g)', personality: 'Soft-hearted, indulgent, dangerously smooth', tagline: 'Resistance was never an option.', ingredients: 'Dark chocolate shell with a rich Nutella centre', filter: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'THE SOFT MIDDLE', desc: 'Hand-cast chocolate domes with a rich, molten hazelnut-Nutella filling oozing from the center.', notes: 'Dark chocolate · Nutella centre', image: '/images/oiai/nutella-treat.jpg', tint: '#6c351f' },
-    { id: 4, name: 'Waffer Wonder', price: 399, weight: 'Box of 8 pieces (140g)', personality: 'Chaotic, bubbly, the life of the party', tagline: 'Crunchy wafer crisps tucked under rich handcrafted chocolate.', ingredients: 'Crispy wafer layers and chocolate-chip crunch covered in chocolate', filter: 'Crunch & Crisps', kind: 'CRUNCH & CRISPS', badge: 'THE HAPPY CRUNCH', desc: 'Crispy, flaky wafer layers and crunchy crisps covered in thick handcrafted chocolate.', notes: 'Crispy wafers · crunchy crisps · chocolate coating', image: '/images/oiai/wafer-wonder.jpg', tint: '#b77f57' },
-    { id: 5, name: 'Marble Magic', price: 369, weight: 'Box of 6 pieces (120g)', personality: 'Unpredictable, playful, two-sided', tagline: "Can't choose? Neither could we.", ingredients: 'Marbled white and dark chocolate with a creamy swirl interior', filter: 'Milk & Marble', kind: 'MILK & MARBLE', badge: 'TWO TONES, ONE BITE', desc: 'Artisanal marbled swirl blending pure white and deep dark chocolate with a creamy swirl interior.', notes: 'White chocolate · dark chocolate · marbled swirl', image: '/images/oiai/marble-magic.jpg', tint: '#c4936b' },
-    { id: 6, name: 'Dryfruit Delight', price: 379, weight: 'Box of 6 pieces (130g)', personality: 'Rich, wholesome, celebrated and golden', tagline: 'Studded with almonds, pumpkin seeds and cashews.', ingredients: 'Premium white chocolate with roasted almonds, pumpkin seeds and dry fruits', filter: 'Milk & Marble', kind: 'WHITE CHOCOLATE', badge: 'GOLDEN HARVEST', desc: 'Creamy white chocolate packed with roasted almonds, golden cashews, and crunchy pumpkin seeds.', notes: 'White chocolate · roasted dry fruits · pumpkin seeds', image: '/images/oiai/dryfruit-delight.jpg', tint: '#d0a06e' },
-    { id: 7, name: 'Our Chocolate Affair', price: 799, weight: 'Assorted Box of 14 pieces (250g)', personality: 'Grand, generous, the ultimate gift', tagline: 'Our complete collection together on one board.', ingredients: 'Assorted handmade collection of all our signature chocolates', filter: 'Plain Dark', kind: 'COLLECTION BOX', badge: 'COMPLETE COLLECTION', desc: 'The grand tasting collection featuring every handcrafted chocolate from our tiny kitchen on one presentation board.', notes: 'Assorted praline & truffle collection · 7 creations', image: '/images/oiai/chocolate-affair.jpg', tint: '#4a2114' }
+  const CANONICAL_ELEMENTS = [
+    { id: 1, name: 'Almond Crunch', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Shy, romantic, full of surprises', tagline: 'A little nut. A lot of feelings.', ingredients: 'Dark chocolate shell with a roasted almond in the centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'A NUTTY LITTLE SECRET', desc: 'Handcrafted rich chocolate shell filled with a whole roasted crunchy almond in the center.', notes: 'Roasted almond centre · smooth chocolate shell', image: '/images/oiai/almond-crunch.jpg', tint: '#a56842' },
+    { id: 2, name: 'Cashew Dream', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Bold, addictive, impossible to resist', tagline: 'You said just one. We both know.', ingredients: 'Dark chocolate with a whole roasted cashew in the centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'COCOA MEETS CRUNCH', desc: 'Deep dark chocolate domes wrapped around whole roasted golden cashews.', notes: 'Dark chocolate · roasted cashew centre', image: '/images/oiai/cashew-dream.jpg', tint: '#5a2918' },
+    { id: 3, name: 'Nutella Treat', price: 379, weight: 'Box of 6 pieces (125g)', personality: 'Soft-hearted, indulgent, dangerously smooth', tagline: 'Resistance was never an option.', ingredients: 'Dark chocolate shell with a rich Nutella centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'THE SOFT MIDDLE', desc: 'Hand-cast chocolate domes with a rich, molten hazelnut-Nutella filling oozing from the center.', notes: 'Dark chocolate · Nutella centre', image: '/images/oiai/nutella-treat.jpg', tint: '#6c351f' },
+    { id: 4, name: 'Waffer Wonder', price: 399, weight: 'Box of 8 pieces (140g)', personality: 'Chaotic, bubbly, the life of the party', tagline: 'Crunchy wafer crisps tucked under rich handcrafted chocolate.', ingredients: 'Crispy wafer layers and chocolate-chip crunch covered in chocolate', filter: 'Crunch & Crisps', category: 'Crunch & Crisps', kind: 'CRUNCH & CRISPS', badge: 'THE HAPPY CRUNCH', desc: 'Crispy, flaky wafer layers and crunchy crisps covered in thick handcrafted chocolate.', notes: 'Crispy wafers · crunchy crisps · chocolate coating', image: '/images/oiai/wafer-wonder.jpg', tint: '#b77f57' },
+    { id: 5, name: 'Marble Magic', price: 369, weight: 'Box of 6 pieces (120g)', personality: 'Unpredictable, playful, two-sided', tagline: "Can't choose? Neither could we.", ingredients: 'Marbled white and dark chocolate with a creamy swirl interior', filter: 'Milk & Marble', category: 'Milk & Marble', kind: 'MILK & MARBLE', badge: 'TWO TONES, ONE BITE', desc: 'Artisanal marbled swirl blending pure white and deep dark chocolate with a creamy swirl interior.', notes: 'White chocolate · dark chocolate · marbled swirl', image: '/images/oiai/marble-magic.jpg', tint: '#c4936b' },
+    { id: 6, name: 'Dryfruit Delight', price: 379, weight: 'Box of 6 pieces (130g)', personality: 'Rich, wholesome, celebrated and golden', tagline: 'Studded with almonds, pumpkin seeds and cashews.', ingredients: 'Premium white chocolate with roasted almonds, pumpkin seeds and dry fruits', filter: 'Milk & Marble', category: 'Milk & Marble', kind: 'WHITE CHOCOLATE', badge: 'GOLDEN HARVEST', desc: 'Creamy white chocolate packed with roasted almonds, golden cashews, and crunchy pumpkin seeds.', notes: 'White chocolate · roasted dry fruits · pumpkin seeds', image: '/images/oiai/dryfruit-delight.jpg', tint: '#d0a06e' },
+    { id: 7, name: 'Our Chocolate Affair', price: 799, weight: 'Assorted Box of 14 pieces (250g)', personality: 'Grand, generous, the ultimate gift', tagline: 'Our complete collection together on one board.', ingredients: 'Assorted handmade collection of all our signature chocolates', filter: 'Plain Dark', category: 'Plain Dark', kind: 'COLLECTION BOX', badge: 'COMPLETE COLLECTION', desc: 'The grand tasting collection featuring every handcrafted chocolate from our tiny kitchen on one presentation board.', notes: 'Assorted praline & truffle collection · 7 creations', image: '/images/oiai/chocolate-affair.jpg', tint: '#4a2114' }
   ];
+
+  let PRODUCTS = CANONICAL_ELEMENTS.map(item => ({ ...item }));
 
   const state = {
     filter: 'All', sort: 'featured',
@@ -43,20 +45,39 @@ export function initializeOiAI() {
     try {
       const value = JSON.parse(localStorage.getItem('oiai-cart') || '[]');
       if (!Array.isArray(value)) return [];
-      return value.filter(item => PRODUCTS.some(p => p.id === Number(item.id)) && Number(item.qty) > 0)
-        .map(item => ({ id: Number(item.id), qty: Math.min(99, Math.floor(Number(item.qty))) }));
+      return value.filter(item => PRODUCTS.some(p => String(p.id) === String(item.id)) && Number(item.qty) > 0)
+        .map(item => ({ id: item.id, qty: Math.min(99, Math.floor(Number(item.qty))) }));
     } catch (_) { return []; }
   }
   function saveCart() {
     try { localStorage.setItem('oiai-cart', JSON.stringify(state.cart)); } catch (_) { /* Storage is optional for the demo. */ }
   }
   function getVisibleProducts() {
-    return PRODUCTS.filter(product => state.filter === 'All' || product.filter === state.filter);
+    return PRODUCTS.filter(product => state.filter === 'All' || (product.filter || product.category) === state.filter);
+  }
+  function getCartItemQty(productId) {
+    const item = state.cart.find(row => String(row.id) === String(productId));
+    return item ? item.qty : 0;
+  }
+  function renderCardCartHtml(productId, productName) {
+    const qty = getCartItemQty(productId);
+    if (qty > 0) {
+      return `<div class="card-qty-control">
+        <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${productId}" aria-label="Decrease quantity of ${escapeHTML(productName)}">−</button>
+        <span class="card-qty-count" data-card-qty-val="${productId}" aria-live="polite">${qty}</span>
+        <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${productId}" aria-label="Increase quantity of ${escapeHTML(productName)}">+</button>
+      </div>`;
+    }
+    return `<button type="button" class="card-add-btn" data-add-to-cart="${productId}" aria-label="Add ${escapeHTML(productName)} to bag">
+      <span class="card-add-plus">+</span> Add
+    </button>`;
   }
   function productCard(product, index) {
     const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a box of ${product.name} (${money(product.price)}) from OiAI Chocolates. How can we coordinate?`);
+    const totalCountStr = String(PRODUCTS.length).padStart(2, '0');
+    const indexStr = String(index + 1).padStart(2, '0');
     return `<div class="product-card hanging-product" data-product-name="${escapeHTML(product.name)}" data-product-id="${product.id}" role="button" tabindex="0" aria-label="View details for ${escapeHTML(product.name)}" style="--hang-angle:${index % 2 ? '1.15deg' : '-1.05deg'};--hang-drop:${[0, 8, 3, 11, 2, 7, 1, 9, 4][index] || 0}px;animation-delay:${Math.min(index, 8) * 45}ms">
-    <span class="product-card-kicker"><span>${String(product.id).padStart(2, '0')} / 07</span><span>${escapeHTML(product.badge)}</span></span>
+    <span class="product-card-kicker"><span>${indexStr} / ${totalCountStr}</span><span>${escapeHTML(product.badge || 'SMALL BATCH')}</span></span>
     <span class="product-photo-frame"><img src="${product.image}" alt="${escapeHTML(product.name)}" loading="eager" onerror="this.onerror=null;this.src='${fallbackPhoto}'" /></span>
     <span class="product-info">
       <span class="product-meta"><span>${escapeHTML(product.kind)}</span><span>SMALL BATCH</span></span>
@@ -68,6 +89,9 @@ export function initializeOiAI() {
       <span class="product-tagline">“${escapeHTML(product.tagline)}”</span>
       <span class="product-card-bottom">
         <span class="product-price-pill">${money(product.price)} · ${escapeHTML(product.weight || 'Box of 6')}</span>
+        <div class="card-cart-controls">
+          ${renderCardCartHtml(product.id, product.name)}
+        </div>
         <span class="card-action-links">
           <a href="https://wa.me/916303648554?text=${waText}" target="_blank" rel="noopener noreferrer" class="card-wa-btn" onclick="event.stopPropagation()" aria-label="Order ${escapeHTML(product.name)} on WhatsApp">Order 💬</a>
           <span class="batch-mark">Details &amp; Notes ↗</span>
@@ -81,6 +105,35 @@ export function initializeOiAI() {
     if (window.matchMedia('(max-width: 1100px)').matches) return 2;
     return 3;
   }
+  function getCategories() {
+    // Canonical categories from the repo elements always come first:
+    const core = ['Filled Centres', 'Milk & Marble', 'Crunch & Crisps', 'Plain Dark'];
+    const seen = new Set(core);
+    const extra = [];
+    PRODUCTS.forEach(p => {
+      const c = (p.category || p.filter || '').trim();
+      if (c && !seen.has(c)) {
+        seen.add(c);
+        extra.push(c);
+      }
+    });
+    return [...core, ...extra];
+  }
+  function renderFilterChips() {
+    const filterList = $('#filter-list');
+    if (!filterList) return;
+    const cats = getCategories();
+    const allActive = state.filter === 'All';
+    let chipsHtml = `<button class="filter-chip${allActive ? ' is-active' : ''}" data-filter="All" type="button" aria-pressed="${allActive}">All ${PRODUCTS.length} bites <span>${PRODUCTS.length}</span></button>`;
+    cats.forEach(cat => {
+      const count = PRODUCTS.filter(p => (p.category || p.filter) === cat).length;
+      if (count > 0 || ['Filled Centres', 'Milk & Marble', 'Crunch & Crisps', 'Plain Dark'].includes(cat)) {
+        const active = state.filter === cat;
+        chipsHtml += ` <button class="filter-chip${active ? ' is-active' : ''}" data-filter="${escapeHTML(cat)}" type="button" aria-pressed="${active}">${escapeHTML(cat)}${count > 0 ? ` <span>${count}</span>` : ''}</button>`;
+      }
+    });
+    filterList.innerHTML = chipsHtml;
+  }
   function renderProducts() {
     const products = getVisibleProducts();
     const columns = getProductColumns();
@@ -90,46 +143,326 @@ export function initializeOiAI() {
       rows.push(`<div class="product-rope-row" style="--row-cols:${row.length}">${row.map((product, j) => productCard(product, i + j)).join('')}</div>`);
     }
     $('#product-grid').innerHTML = rows.join('');
-    $('#showing-count').textContent = products.length;
+    const showingCount = $('#showing-count');
+    if (showingCount) showingCount.textContent = products.length;
     $('#empty-state').hidden = products.length !== 0;
-    $('#active-filter-note').textContent = state.filter === 'All' ? 'Seven handcrafted favourites, each with its own story.' : `Showing ${products.length} ${products.length === 1 ? 'bite' : 'bites'} in ${state.filter}.`;
-    $$('.filter-chip').forEach(button => {
-      const active = button.dataset.filter === state.filter;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-    const allChip = $('[data-filter="All"]');
-    if (allChip) allChip.innerHTML = `All seven bites <span>${PRODUCTS.length}</span>`;
+    const activeFilterNote = $('#active-filter-note');
+    if (activeFilterNote) {
+      activeFilterNote.textContent = state.filter === 'All'
+        ? `${PRODUCTS.length} handcrafted favourites, each with its own story.`
+        : `Showing ${products.length} ${products.length === 1 ? 'bite' : 'bites'} in ${state.filter}.`;
+    }
+    renderFilterChips();
   }
   function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   function getCartTotals() {
     return state.cart.reduce((sum, item) => {
-      const p = PRODUCTS.find(product => product.id === item.id);
+      const p = PRODUCTS.find(product => String(product.id) === String(item.id));
       return sum + (p ? p.price * item.qty : 0);
     }, 0);
   }
+  function updateCardQtyUI(productId) {
+    const idStr = String(productId);
+    const cards = $$(`.product-card[data-product-id="${idStr}"]`);
+    const product = PRODUCTS.find(p => String(p.id) === idStr);
+    if (!product) return;
+    const content = renderCardCartHtml(product.id, product.name);
+
+    cards.forEach(card => {
+      const container = card.querySelector('.card-cart-controls');
+      if (container) container.innerHTML = content;
+    });
+
+    const qvWrap = $(`[data-qv-cart-controls="${idStr}"]`);
+    if (qvWrap) {
+      const qty = getCartItemQty(idStr);
+      if (qty > 0) {
+        qvWrap.innerHTML = `<div class="card-qty-control qv-qty-control">
+          <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${product.id}" aria-label="Decrease quantity of ${escapeHTML(product.name)}">−</button>
+          <span class="card-qty-count" data-card-qty-val="${product.id}">${qty} in bag</span>
+          <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${product.id}" aria-label="Increase quantity of ${escapeHTML(product.name)}">+</button>
+        </div>`;
+      } else {
+        qvWrap.innerHTML = `<button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${product.id}" aria-label="Add ${escapeHTML(product.name)} to bag">
+          <span class="card-add-plus">+</span> Add to Bag
+        </button>`;
+      }
+    }
+  }
+
+  function syncAllCardQtyUI() {
+    PRODUCTS.forEach(p => updateCardQtyUI(p.id));
+  }
+
+  function updateCartItemQty(id, change) {
+    const idStr = String(id);
+    const product = PRODUCTS.find(p => String(p.id) === idStr);
+    if (!product) return;
+    let item = state.cart.find(row => String(row.id) === String(product.id));
+    if (!item && change > 0) {
+      item = { id: product.id, qty: change };
+      state.cart.push(item);
+      showToast(`${product.name} is in your bag ♥`);
+    } else if (item) {
+      item.qty += change;
+      if (item.qty <= 0) {
+        state.cart = state.cart.filter(row => String(row.id) !== String(product.id));
+      } else if (item.qty > 99) {
+        item.qty = 99;
+      }
+      if (change > 0 && item.qty > 0) {
+        showToast(`${item.qty} × ${product.name} in bag ♥`);
+      }
+    }
+    renderCart();
+  }
+
+  function addToCart(id) {
+    updateCartItemQty(id, 1);
+  }
+
   function renderCart() {
-    const items = state.cart.map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) })).filter(item => item.product);
+    const items = state.cart.map(item => ({ ...item, product: PRODUCTS.find(p => String(p.id) === String(item.id)) })).filter(item => item.product);
     const quantity = items.reduce((sum, item) => sum + item.qty, 0);
     const subtotal = getCartTotals();
-    $('#cart-count').textContent = quantity;
-    $('#mobile-cart-count').textContent = quantity;
-    $('#cart-subtotal').textContent = money(subtotal);
-    $('#cart-items').innerHTML = items.map(({ id, qty, product }) => `<article class="cart-item">
-      <img src="${product.image}" alt="${product.name}" onerror="this.onerror=null;this.src='${fallbackPhoto}'" />
-      <div class="cart-item-info"><span class="cart-item-meta">${product.kind} · ${product.weight}</span><h3>${product.name}</h3><span class="cart-item-price">${money(product.price * qty)}</span>
-        <div class="cart-item-controls"><div class="qty-control"><button type="button" data-qty="${id}" data-change="-1" aria-label="Reduce ${product.name} quantity">−</button><span>${qty}</span><button type="button" data-qty="${id}" data-change="1" aria-label="Increase ${product.name} quantity">+</button></div><button class="remove-item" type="button" data-remove="${id}">Remove</button></div>
-      </div>
-    </article>`).join('');
+    const cartCount = $('#cart-count');
+    if (cartCount) cartCount.textContent = quantity;
+    const mobileCartCount = $('#mobile-cart-count');
+    if (mobileCartCount) mobileCartCount.textContent = quantity;
+    const cartSubtotal = $('#cart-subtotal');
+    if (cartSubtotal) cartSubtotal.textContent = money(subtotal);
+    const cartItems = $('#cart-items');
+    if (cartItems) {
+      cartItems.innerHTML = items.map(({ id, qty, product }) => `<article class="cart-item">
+        <img src="${product.image}" alt="${product.name}" onerror="this.onerror=null;this.src='${fallbackPhoto}'" />
+        <div class="cart-item-info"><span class="cart-item-meta">${product.kind} · ${product.weight}</span><h3>${product.name}</h3><span class="cart-item-price">${money(product.price * qty)}</span>
+          <div class="cart-item-controls"><div class="qty-control"><button type="button" data-qty="${id}" data-change="-1" aria-label="Reduce ${product.name} quantity">−</button><span>${qty}</span><button type="button" data-qty="${id}" data-change="1" aria-label="Increase ${product.name} quantity">+</button></div><button class="remove-item" type="button" data-remove="${id}">Remove</button></div>
+        </div>
+      </article>`).join('');
+    }
     const remaining = Math.max(0, freeDeliveryAt - subtotal);
-    $('#shipping-amount').textContent = remaining === 0 ? 'UNLOCKED ♥' : `${money(remaining)} to go`;
-    $('#shipping-message').textContent = remaining === 0 ? 'Lovely. Your delivery is on us.' : `Add ${money(remaining)} more for free delivery.`;
-    $('#shipping-progress').style.width = `${Math.min(100, subtotal / freeDeliveryAt * 100)}%`;
-    $('#cart-drawer').classList.toggle('is-empty', items.length === 0);
-    $('#checkout-button').disabled = items.length === 0;
+    const shippingAmount = $('#shipping-amount');
+    if (shippingAmount) shippingAmount.textContent = remaining === 0 ? 'UNLOCKED ♥' : `${money(remaining)} to go`;
+    const shippingMessage = $('#shipping-message');
+    if (shippingMessage) shippingMessage.textContent = remaining === 0 ? 'Lovely. Your delivery is on us.' : `Add ${money(remaining)} more for free delivery.`;
+    const shippingProgress = $('#shipping-progress');
+    if (shippingProgress) shippingProgress.style.width = `${Math.min(100, subtotal / freeDeliveryAt * 100)}%`;
+    const cartDrawer = $('#cart-drawer');
+    if (cartDrawer) cartDrawer.classList.toggle('is-empty', items.length === 0);
+    const checkoutButton = $('#checkout-button');
+    if (checkoutButton) checkoutButton.disabled = items.length === 0;
+
+    // Voucher calculation & multi-voucher UI sync (matching Image 1 & wireframe)
+    let appliedVoucher: any = null;
+    try {
+      const stored = localStorage.getItem('oiai_voucher');
+      if (stored) appliedVoucher = JSON.parse(stored);
+    } catch {}
+
+    const voucherSection = $('#cart-voucher-section');
+    if (voucherSection) voucherSection.style.display = 'block';
+
+    const topVoucherTitle = $('#cart-top-voucher-title');
+    const topVoucherSubtitle = $('#cart-top-voucher-subtitle');
+    const topVoucherBadge = $('#cart-top-voucher-badge');
+
+    const voucherAppliedTitle = $('#cart-voucher-applied-title');
+    const voucherTriggerNote = document.querySelector('.cart-voucher-trigger-note');
+    const voucherTriggerBadge = $('#cart-voucher-trigger-badge');
+    const voucherCountEl = $('#cart-vouchers-count');
+    const voucherListEl = $('#cart-vouchers-list');
+    const voucherDiscountRow = $('#cart-voucher-discount-row');
+    const voucherDiscountEl = $('#cart-voucher-discount');
+    const totalLineEl = $('#cart-total-line');
+    const totalEl = $('#cart-total');
+    const voucherRemoveBtn = $('#cart-voucher-remove');
+
+    // Default active vouchers
+    const baseVouchers = [
+      {
+        id: 'voucher-1',
+        code: 'OOPS-A7K9P2',
+        discountType: 'percentage',
+        discountValue: 20,
+        minOrderAmount: 499,
+        maxDiscount: 200,
+        description: '20% OFF on handcrafted chocolates',
+        isActive: true,
+      },
+      {
+        id: 'voucher-2',
+        code: 'OOPS-M4X8Q1',
+        discountType: 'fixed',
+        discountValue: 100,
+        minOrderAmount: 799,
+        maxDiscount: null,
+        description: 'Flat ₹100 OFF on orders above ₹799',
+        isActive: true,
+      },
+    ];
+
+    // Read claimed voucher codes from localStorage
+    let claimedCodes: string[] = [];
+    try {
+      const storedClaimed = localStorage.getItem('oiai_claimed_vouchers');
+      if (storedClaimed) {
+        const parsed = JSON.parse(storedClaimed);
+        if (Array.isArray(parsed)) claimedCodes = parsed;
+      }
+    } catch {}
+
+    // Show claimed vouchers if customer has claimed vouchers, otherwise all active base vouchers
+    const displayVouchers = baseVouchers.filter((v: any) => {
+      if (!v.isActive) return false;
+      if (claimedCodes.length > 0) {
+        return claimedCodes.includes(v.code);
+      }
+      return true;
+    });
+
+    if (voucherCountEl) {
+      voucherCountEl.textContent = String(displayVouchers.length);
+    }
+
+    let discountAmount = 0;
+
+    // Check if the currently applied voucher is eligible with current subtotal
+    if (appliedVoucher && appliedVoucher.isActive) {
+      if (subtotal >= appliedVoucher.minOrderAmount) {
+        if (appliedVoucher.discountType === 'percentage') {
+          discountAmount = Math.round((subtotal * appliedVoucher.discountValue) / 100);
+          if (appliedVoucher.maxDiscount && discountAmount > appliedVoucher.maxDiscount) {
+            discountAmount = appliedVoucher.maxDiscount;
+          }
+        } else {
+          discountAmount = Math.min(appliedVoucher.discountValue, subtotal);
+        }
+      }
+    }
+
+    // Update Top Voucher Banner (replacing delivery meter) & Compact Banner in Main Bag View
+    if (appliedVoucher && appliedVoucher.isActive && discountAmount > 0) {
+      if (topVoucherTitle) topVoucherTitle.textContent = `${appliedVoucher.code} (-₹${discountAmount})`;
+      if (topVoucherSubtitle) topVoucherSubtitle.textContent = `Voucher applied! Tap to change or remove.`;
+      if (topVoucherBadge) topVoucherBadge.innerHTML = `Change <b>→</b>`;
+
+      if (voucherAppliedTitle) voucherAppliedTitle.textContent = `${appliedVoucher.code} (-₹${discountAmount})`;
+      if (voucherTriggerNote) voucherTriggerNote.textContent = `Voucher applied! Tap to change or remove.`;
+      if (voucherTriggerBadge) voucherTriggerBadge.innerHTML = `Change <b>→</b>`;
+      if (voucherRemoveBtn) voucherRemoveBtn.style.display = 'inline-block';
+    } else if (appliedVoucher && appliedVoucher.isActive && subtotal < appliedVoucher.minOrderAmount) {
+      const needed = appliedVoucher.minOrderAmount - subtotal;
+      if (topVoucherTitle) topVoucherTitle.textContent = `${appliedVoucher.code} (Need ₹${needed} more)`;
+      if (topVoucherSubtitle) topVoucherSubtitle.textContent = `Add ₹${needed} more to your bag to apply this voucher!`;
+      if (topVoucherBadge) topVoucherBadge.innerHTML = `Vouchers <b>→</b>`;
+
+      if (voucherAppliedTitle) voucherAppliedTitle.textContent = `${appliedVoucher.code} (Need ₹${needed} more)`;
+      if (voucherTriggerNote) voucherTriggerNote.textContent = `Add ₹${needed} more to your bag to apply this voucher!`;
+      if (voucherTriggerBadge) voucherTriggerBadge.innerHTML = `Vouchers <b>→</b>`;
+      if (voucherRemoveBtn) voucherRemoveBtn.style.display = 'inline-block';
+    } else {
+      const countNote = claimedCodes.length > 0 ? `${claimedCodes.length} claimed voucher${claimedCodes.length > 1 ? 's' : ''} available ♥` : `Select from your claimed vouchers for discounts ♥`;
+      if (topVoucherTitle) topVoucherTitle.textContent = `Apply Voucher`;
+      if (topVoucherSubtitle) topVoucherSubtitle.textContent = countNote;
+      if (topVoucherBadge) topVoucherBadge.innerHTML = `Select Voucher <b>→</b>`;
+
+      if (voucherAppliedTitle) voucherAppliedTitle.textContent = `Apply Voucher`;
+      if (voucherTriggerNote) voucherTriggerNote.textContent = countNote;
+      if (voucherTriggerBadge) voucherTriggerBadge.innerHTML = `Vouchers <b>→</b>`;
+      if (voucherRemoveBtn) voucherRemoveBtn.style.display = 'none';
+    }
+
+    if (voucherListEl) {
+      voucherListEl.innerHTML = '';
+
+      displayVouchers.forEach((v: any) => {
+        const isEligible = subtotal >= v.minOrderAmount;
+        const isSelected = appliedVoucher && appliedVoucher.code === v.code && isEligible;
+        const isPercentage = v.discountType === 'percentage';
+        const needed = Math.max(0, v.minOrderAmount - subtotal);
+
+        const card = document.createElement('div');
+        card.className = `cart-voucher-card ${isSelected ? 'is-selected' : ''} ${!isEligible ? 'is-disabled' : ''}`;
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', isEligible ? '0' : '-1');
+        card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        card.setAttribute('aria-disabled', isEligible ? 'false' : 'true');
+
+        card.innerHTML = `
+          <div class="cart-voucher-card-top">
+            <span class="cart-voucher-code">${v.code}</span>
+            <span class="cart-voucher-badge ${isEligible ? 'badge-avail' : 'badge-lock'}">
+              ${isEligible ? 'Available' : 'Unavailable'}
+            </span>
+          </div>
+
+          <div class="cart-voucher-discount ${isPercentage ? 'is-percent' : 'is-fixed'}">
+            ${isPercentage ? `${v.discountValue}% OFF` : `₹${v.discountValue} OFF`}
+          </div>
+
+          <div class="cart-voucher-terms">
+            Minimum order ₹${v.minOrderAmount}${v.maxDiscount ? ` · Maximum discount ₹${v.maxDiscount}` : ''}
+          </div>
+
+          ${!isEligible ? `
+            <div class="cart-voucher-lock-hint">
+              🔒 Add ₹${needed} more to unlock
+            </div>
+          ` : ''}
+
+          <div class="cart-voucher-card-action">
+            <button
+              type="button"
+              class="cart-voucher-btn ${isSelected ? 'btn-selected' : isEligible ? 'btn-select' : 'btn-disabled'}"
+              ${!isEligible ? 'disabled' : ''}
+            >
+              ${isSelected ? 'Selected' : isEligible ? 'Select' : 'Locked'}
+            </button>
+          </div>
+        `;
+
+        // Click handler to select or toggle voucher and take back to main bag
+        if (isEligible) {
+          card.addEventListener('click', () => {
+            if (isSelected) {
+              localStorage.removeItem('oiai_voucher');
+            } else {
+              localStorage.setItem('oiai_voucher', JSON.stringify(v));
+            }
+            renderCart();
+            showCartMainView();
+          });
+        }
+
+        voucherListEl.appendChild(card);
+      });
+    }
+
+    // Update discount row and total line in Main Bag
+    if (discountAmount > 0 && appliedVoucher) {
+      if (voucherDiscountRow) voucherDiscountRow.style.display = 'flex';
+      if (voucherDiscountEl) voucherDiscountEl.textContent = `-₹${discountAmount}`;
+      if (totalLineEl) totalLineEl.style.display = 'flex';
+      if (totalEl) totalEl.textContent = money(Math.max(0, subtotal - discountAmount));
+    } else {
+      if (voucherDiscountRow) voucherDiscountRow.style.display = 'none';
+      if (totalLineEl) totalLineEl.style.display = 'none';
+    }
+
+    if (voucherRemoveBtn && !voucherRemoveBtn.dataset.bound) {
+      voucherRemoveBtn.dataset.bound = 'true';
+      voucherRemoveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        localStorage.removeItem('oiai_voucher');
+        renderCart();
+        showCartMainView();
+      });
+    }
+
     saveCart();
+    syncAllCardQtyUI();
   }
   function showToast(message, canView = true) {
     $('#toast-message').textContent = message;
@@ -144,24 +477,23 @@ export function initializeOiAI() {
     clearTimeout(showAnnouncement.timer);
     showAnnouncement.timer = setTimeout(() => $('#announcement-toast').classList.remove('show'), 2800);
   }
-  function addToCart(id) {
-    const product = PRODUCTS.find(p => p.id === Number(id));
-    if (!product) return;
-    const item = state.cart.find(row => row.id === product.id);
-    if (item) item.qty = Math.min(99, item.qty + 1);
-    else state.cart.push({ id: product.id, qty: 1 });
-    renderCart();
-    showToast(`${product.name} is in your bag ♥`);
-    const addButton = $(`[data-add="${product.id}"]`);
-    if (addButton) {
-      const original = addButton.innerHTML;
-      addButton.classList.add('is-added');
-      addButton.innerHTML = 'ADDED <span>✓</span>';
-      setTimeout(() => { if (addButton.isConnected) { addButton.classList.remove('is-added'); addButton.innerHTML = original; } }, 1000);
-    }
+  function showCartMainView() {
+    const mainView = $('#cart-view-main');
+    const vouchersView = $('#cart-view-vouchers');
+    if (mainView) mainView.style.display = 'block';
+    if (vouchersView) vouchersView.style.display = 'none';
   }
+
+  function showCartVouchersView() {
+    const mainView = $('#cart-view-main');
+    const vouchersView = $('#cart-view-vouchers');
+    if (mainView) mainView.style.display = 'none';
+    if (vouchersView) vouchersView.style.display = 'block';
+  }
+
   function openCart() {
     closeMobileNav();
+    showCartMainView();
     $('#cart-drawer').classList.add('open');
     $('#drawer-backdrop').classList.add('open');
     $('#cart-drawer').setAttribute('aria-hidden', 'false');
@@ -173,6 +505,7 @@ export function initializeOiAI() {
     $('#drawer-backdrop').classList.remove('open');
     $('#cart-drawer').setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
+    showCartMainView();
   }
   // Product Detail + UPI Checkout Modal
   let qvActiveProduct = null;
@@ -229,6 +562,19 @@ export function initializeOiAI() {
             </div>
 
             <div class="qv-action-buttons">
+              <div class="qv-cart-control-wrap" data-qv-cart-controls="${p.id}">
+                ${getCartItemQty(p.id) > 0 ? `
+                  <div class="card-qty-control qv-qty-control">
+                    <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${p.id}" aria-label="Decrease quantity of ${escapeHTML(p.name)}">−</button>
+                    <span class="card-qty-count" data-card-qty-val="${p.id}">${getCartItemQty(p.id)} in bag</span>
+                    <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${p.id}" aria-label="Increase quantity of ${escapeHTML(p.name)}">+</button>
+                  </div>
+                ` : `
+                  <button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${p.id}" aria-label="Add ${escapeHTML(p.name)} to bag">
+                    <span class="card-add-plus">+</span> Add to Bag
+                  </button>
+                `}
+              </div>
               <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="qv-whatsapp-order-btn button button-ink">
                 <svg class="qv-wa-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 15 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.06 7.64C8.87 7.64 8.56 7.71 8.3 8C8.04 8.29 7.3 9.02 7.3 10.49C7.3 11.96 8.37 13.37 8.52 13.57C8.67 13.77 10.63 16.79 13.63 18.08C14.34 18.39 14.9 18.57 15.33 18.71C16.05 18.94 16.7 18.91 17.22 18.83C17.8 18.74 19.01 18.1 19.26 17.38C19.52 16.67 19.52 16.05 19.44 15.93C19.36 15.81 19.17 15.74 18.88 15.6C18.6 15.45 17.22 14.77 16.96 14.68C16.7 14.58 16.51 14.53 16.32 14.82C16.13 15.11 15.58 15.74 15.42 15.93C15.25 16.13 15.08 16.15 14.8 16C14.51 15.86 13.59 15.56 12.5 14.59C11.66 13.84 11.09 12.91 10.93 12.63C10.76 12.34 10.91 12.19 11.06 12.04C11.19 11.91 11.35 11.7 11.5 11.52C11.64 11.35 11.69 11.23 11.79 11.03C11.89 10.84 11.84 10.67 11.76 10.53C11.69 10.38 11.11 8.95 10.87 8.36C10.63 7.79 10.39 7.87 10.21 7.86C10.04 7.85 9.85 7.85 9.66 7.85C9.46 7.85 9.16 7.92 8.9 8.19"/>
@@ -834,7 +1180,22 @@ export function initializeOiAI() {
     $('#shop').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   $('#product-grid').addEventListener('click', event => {
-    if (event.target.closest('.card-wa-btn')) return;
+    const addBtn = event.target.closest('[data-add-to-cart]');
+    if (addBtn) {
+      event.stopPropagation();
+      const prodId = addBtn.dataset.addToCart || '';
+      addToCart(prodId);
+      return;
+    }
+    const qtyBtn = event.target.closest('[data-card-qty-change]');
+    if (qtyBtn) {
+      event.stopPropagation();
+      const prodId = qtyBtn.dataset.productId || '';
+      const change = Number(qtyBtn.dataset.cardQtyChange);
+      updateCartItemQty(prodId, change);
+      return;
+    }
+    if (event.target.closest('.card-wa-btn') || event.target.closest('.card-cart-controls')) return;
     const card = event.target.closest('.product-card[data-product-id]');
     if (card) {
       const prodId = card.dataset.productId || '';
@@ -842,6 +1203,21 @@ export function initializeOiAI() {
     }
   });
   $('#quick-view-content').addEventListener('click', event => {
+    const addBtn = event.target.closest('[data-add-to-cart]');
+    if (addBtn) {
+      event.stopPropagation();
+      const prodId = addBtn.dataset.addToCart || '';
+      addToCart(prodId);
+      return;
+    }
+    const qtyBtn = event.target.closest('[data-card-qty-change]');
+    if (qtyBtn) {
+      event.stopPropagation();
+      const prodId = qtyBtn.dataset.productId || '';
+      const change = Number(qtyBtn.dataset.cardQtyChange);
+      updateCartItemQty(prodId, change);
+      return;
+    }
     const feedback = event.target.closest('[data-feedback-open]');
     if (feedback) { const context = feedback.dataset.feedbackOpen || 'Chocolate I tried'; closeQuickView(); openFeedback(context, feedback.dataset.productName || '', feedback.dataset.productId || ''); }
   });
@@ -849,12 +1225,14 @@ export function initializeOiAI() {
     const qty = event.target.closest('[data-qty]');
     const remove = event.target.closest('[data-remove]');
     if (qty) {
-      const id = Number(qty.dataset.qty), change = Number(qty.dataset.change);
-      const item = state.cart.find(row => row.id === id);
-      if (item) { item.qty += change; if (item.qty <= 0) state.cart = state.cart.filter(row => row.id !== id); }
+      const id = qty.dataset.qty || '';
+      const change = Number(qty.dataset.change);
+      updateCartItemQty(id, change);
+    }
+    if (remove) {
+      state.cart = state.cart.filter(row => String(row.id) !== String(remove.dataset.remove));
       renderCart();
     }
-    if (remove) { state.cart = state.cart.filter(row => row.id !== Number(remove.dataset.remove)); renderCart(); }
   });
   $('#cart-open').addEventListener('click', openCart);
   $('#mobile-cart-open').addEventListener('click', openCart);
@@ -863,10 +1241,26 @@ export function initializeOiAI() {
   $('#keep-shopping').addEventListener('click', () => { closeCart(); $('#shop').scrollIntoView({ behavior: 'smooth' }); });
   $('#continue-shopping').addEventListener('click', () => { closeCart(); $('#shop').scrollIntoView({ behavior: 'smooth' }); });
   $('#toast-view').addEventListener('click', () => { $('#toast').classList.remove('show'); openCart(); });
+
+  const topVoucherOpenBtn = $('#cart-top-voucher-open-btn');
+  if (topVoucherOpenBtn) topVoucherOpenBtn.addEventListener('click', showCartVouchersView);
+
+  const voucherOpenBtn = $('#cart-voucher-open-btn');
+  if (voucherOpenBtn) voucherOpenBtn.addEventListener('click', showCartVouchersView);
+
+  const vouchersBackBtn = $('#cart-vouchers-back-btn');
+  if (vouchersBackBtn) vouchersBackBtn.addEventListener('click', showCartMainView);
+
+  const vouchersDoneBtn = $('#cart-vouchers-done-btn');
+  if (vouchersDoneBtn) vouchersDoneBtn.addEventListener('click', showCartMainView);
+  window.addEventListener('oiai_voucher_updated', () => {
+    renderCart();
+  });
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('openCart') === 'true') {
+    setTimeout(openCart, 300);
+  }
   $('#modal-close').addEventListener('click', closeQuickView);
   $('#modal-backdrop').addEventListener('click', closeQuickView);
-
-
 
   $('#reset-filters').addEventListener('click', () => { state.filter = 'All'; renderProducts(); });
   $('#back-to-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -878,7 +1272,60 @@ export function initializeOiAI() {
     if (requested === 'Gifts') $('#active-filter-note').textContent = 'Every bite is a little gift. Pick the one that feels like them.';
     $('#shop').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }));
-  $('#checkout-button').addEventListener('click', () => { if (!state.cart.length) return; showAnnouncement('OiAI is a little kitchen made for moments worth sharing ♥'); });
+  $('#checkout-button').addEventListener('click', () => {
+    if (!state.cart.length) return;
+    const items = state.cart.map(item => ({ ...item, product: PRODUCTS.find(p => String(p.id) === String(item.id)) })).filter(item => item.product);
+    if (!items.length) return;
+    const subtotal = getCartTotals();
+    const remaining = Math.max(0, freeDeliveryAt - subtotal);
+    const deliveryText = remaining === 0 ? 'Free Delivery' : 'Standard Delivery';
+
+    let appliedVoucher = null;
+    try {
+      const stored = localStorage.getItem('oiai_voucher');
+      if (stored) appliedVoucher = JSON.parse(stored);
+    } catch {}
+
+    let discount = 0;
+    let voucherText = '';
+    if (appliedVoucher && appliedVoucher.isActive && subtotal >= appliedVoucher.minOrderAmount) {
+      if (appliedVoucher.discountType === 'percentage') {
+        discount = Math.round((subtotal * appliedVoucher.discountValue) / 100);
+        if (appliedVoucher.maxDiscount && discount > appliedVoucher.maxDiscount) {
+          discount = appliedVoucher.maxDiscount;
+        }
+      } else {
+        discount = Math.min(appliedVoucher.discountValue, subtotal);
+      }
+      voucherText = `\nVoucher Applied: ${appliedVoucher.code} (-₹${discount})`;
+    }
+
+    let customerInfo = '';
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+          const val = JSON.parse(localStorage.getItem(k) || '{}');
+          if (val?.user) {
+            const email = val.user.email || '';
+            const name = val.user.user_metadata?.full_name || val.user.email?.split('@')[0] || '';
+            if (email) {
+              customerInfo = `\nCustomer: ${name} (${email})`;
+            }
+          }
+          break;
+        }
+      }
+    } catch {}
+
+    const total = Math.max(0, subtotal - discount);
+    const orderLines = items.map(it => `• ${it.qty}x ${it.product.name} (${money(it.product.price * it.qty)})`).join('\n');
+    const message = `Hi Laxmi! I'd love to place an order from OiAI Chocolates:${customerInfo}\n\n${orderLines}\n\nSubtotal: ${money(subtotal)}${voucherText}\nDelivery: ${deliveryText}\nTotal: ${money(total)}\n\nPlease let me know how to coordinate payment and delivery in Hyderabad!`;
+
+    const waUrl = `https://wa.me/916303648554?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    showAnnouncement('Opening WhatsApp to finalize your chocolate order ♥');
+  });
   $('#newsletter-form').addEventListener('submit', async event => {
     event.preventDefault();
     const input = $('#newsletter-email');
@@ -1107,31 +1554,37 @@ export function initializeOiAI() {
   renderProducts();
   renderCart();
 
-  // Load live products from Supabase database
+  // Load live products from database, prioritizing local canonical elements
   if (typeof fetch === 'function') {
     fetch('/api/products')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data?.products) && data.products.length > 0) {
-          PRODUCTS = data.products.map((p: any) => ({
-            id: p.id,
-            name: p.name,
-            price: Number(p.price) || 349,
-            weight: p.weight || 'Box of 6 pieces (120g)',
-            personality: p.personality || '',
-            tagline: p.tagline || '',
-            ingredients: p.ingredients || '',
-            filter: p.category || 'Filled Centres',
-            category: p.category || 'Filled Centres',
-            kind: p.kind || 'DARK CHOCOLATE',
-            badge: p.badge || 'SMALL BATCH',
-            desc: p.description || '',
-            description: p.description || '',
-            notes: p.notes || '',
-            image: p.image || fallbackPhoto,
-            tint: '#a56842'
-          }));
+          const fallbackMap = new Map(CANONICAL_ELEMENTS.map(f => [String(f.id), f]));
+          const fallbackSlugMap = new Map(CANONICAL_ELEMENTS.map(f => [f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), f]));
+          PRODUCTS = data.products.map((p: any, idx: number) => {
+            const fb = fallbackMap.get(String(p.id)) || fallbackSlugMap.get(String(p.slug || '').toLowerCase()) || {};
+            return {
+              id: p.id,
+              name: p.name || fb.name || `Chocolate ${idx + 1}`,
+              price: Number(p.price) || fb.price || 349,
+              weight: p.weight || fb.weight || 'Box of 6 pieces (120g)',
+              personality: p.personality || fb.personality || '',
+              tagline: p.tagline || fb.tagline || '',
+              ingredients: p.ingredients || fb.ingredients || '',
+              filter: p.category || fb.category || fb.filter || 'Filled Centres',
+              category: p.category || fb.category || 'Filled Centres',
+              kind: p.kind || fb.kind || 'DARK CHOCOLATE',
+              badge: p.badge || fb.badge || 'SMALL BATCH',
+              desc: p.description || fb.description || fb.desc || '',
+              description: p.description || fb.description || fb.desc || '',
+              notes: p.notes || fb.notes || '',
+              image: (p.image && p.image.startsWith('/')) ? p.image : (fb.image || fallbackPhoto),
+              tint: fb.tint || '#a56842'
+            };
+          });
           renderProducts();
+          renderCart();
         }
       })
       .catch(() => {});

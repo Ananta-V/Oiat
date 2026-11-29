@@ -1,3 +1,30 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "avenir next",
+        "createdAt": "2026-11-22T09:08:53.388Z",
+        "reason": "Intentional brand typography in admin CSS"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "iowan old style",
+        "createdAt": "2026-11-22T09:08:53.465Z",
+        "reason": "Intentional brand typography in admin CSS"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/app/admin/admin.css"
+        ],
+        "createdAt": "2026-11-22T09:08:53.540Z",
+        "reason": "Blockquote callout style for customer feedback message"
+      }
+    ]
+  }
 }

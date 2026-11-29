@@ -17,6 +17,27 @@ export default function OiAITopbar() {
 
       <div className={"topbar-cta-wrap"}>
         <a
+          href={"/voucher"}
+          className={"topbar-voucher-cta"}
+          id={"topbar-voucher-link"}
+          aria-label={"View and claim chocolate vouchers"}
+        >
+          <span className={"topbar-voucher-icon"} aria-hidden={"true"}>🎟️</span>
+          <span className={"topbar-voucher-label"}>Vouchers</span>
+        </a>
+
+        <button
+          type="button"
+          className={"topbar-cart-cta"}
+          id={"cart-open"}
+          aria-label={"View chocolate bag"}
+        >
+          <span className={"topbar-cart-icon"} aria-hidden={"true"}>🛍️</span>
+          <span className={"topbar-cart-label"}>Bag</span>
+          <span className={"topbar-cart-count"} id={"cart-count"}>0</span>
+        </button>
+
+        <a
           href={"https://wa.me/916303648554?text=Hi%20Laxmi!%20I'd%20love%20to%20order%20some%20homemade%20chocolates%20from%20OiAI."}
           target={"_blank"}
           rel={"noopener noreferrer"}
