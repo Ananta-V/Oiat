@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/admin-auth";
-import { getSupabaseAdmin } from "@/lib/supabase";
 import {
-  type ClaimedVoucher,
-  getMemoryClaims,
-  setMemoryClaims,
-} from "@/lib/vouchers";
+  getVouchersStore,
+  saveVouchersStore,
+  scratchOffClaimInStore,
+  restoreClaimInStore,
+} from "@/lib/vouchers-server";
 
 export const runtime = "nodejs";
 
@@ -16,31 +16,12 @@ export async function GET() {
   }
 
   try {
-    const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("voucher_claims")
-      .select("*")
-      .order("claimed_at", { ascending: false });
-
-    if (!error && data && data.length > 0) {
-      const claims: ClaimedVoucher[] = data.map((c) => ({
-        id: c.id,
-        customerName: c.customer_name || "Customer",
-        customerEmail: c.customer_email,
-        voucherCode: c.voucher_code,
-        discountSummary: c.discount_summary,
-        claimedAt: c.claimed_at,
-        status: c.status || "active",
-        scratchedAt: c.scratched_at,
-        notes: c.notes,
-      }));
-      return NextResponse.json({ claims });
-    }
-  } catch {
-    // Fall back to memory
+    const store = await getVouchersStore(true);
+    return NextResponse.json({ claims: store.claims });
+  } catch (err) {
+    console.error("[GET /api/admin/vouchers/claims] Error:", err);
+    return NextResponse.json({ claims: [] });
   }
-
-  return NextResponse.json({ claims: getMemoryClaims() });
 }
 
 export async function POST(request: Request) {
@@ -57,52 +38,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Claim ID is required." }, { status: 400 });
     }
 
-    const currentClaims = getMemoryClaims();
-    const target = currentClaims.find((c) => c.id === id);
-
-    if (!target) {
-      return NextResponse.json({ error: "Claimed voucher not found." }, { status: 404 });
+    if (action === "scratch") {
+      await scratchOffClaimInStore(id, notes);
+    } else if (action === "restore") {
+      await restoreClaimInStore(id);
     }
 
-    const nextStatus: "active" | "scratched" = action === "restore" ? "active" : "scratched";
-    const scratchedAt = nextStatus === "scratched" ? new Date().toISOString() : undefined;
-
-    const updatedClaims = currentClaims.map((c) => {
-      if (c.id === id) {
-        return {
-          ...c,
-          status: nextStatus,
-          scratchedAt,
-          notes: notes || c.notes,
-        };
-      }
-      return c;
-    });
-
-    setMemoryClaims(updatedClaims);
-
-    // Also attempt Supabase update if table exists
-    try {
-      const supabase = getSupabaseAdmin();
-      await supabase
-        .from("voucher_claims")
-        .update({
-          status: nextStatus,
-          scratched_at: scratchedAt,
-          notes: notes || target.notes,
-        })
-        .eq("id", id);
-    } catch {
-      // Memory fallback
-    }
+    const store = await getVouchersStore(true);
+    const updated = store.claims.find((c) => c.id === id);
 
     return NextResponse.json({
       success: true,
-      message:
-        nextStatus === "scratched"
-          ? `Voucher ${target.voucherCode} for ${target.customerEmail} scratched off successfully.`
-          : `Voucher ${target.voucherCode} for ${target.customerEmail} restored to active.`,
-      claim: updatedClaims.find((c) => c.id === id),
+      message: action === "scratch" ? "Claim marked as scratched off." : "Claim restored to active.",
+      claim: updated,
     });
   } catch (err) {
     console.error("[POST /api/admin/vouchers/claims] Error:", err);
@@ -124,15 +72,9 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Claim ID is required." }, { status: 400 });
     }
 
-    const currentClaims = getMemoryClaims();
-    setMemoryClaims(currentClaims.filter((c) => c.id !== id));
-
-    try {
-      const supabase = getSupabaseAdmin();
-      await supabase.from("voucher_claims").delete().eq("id", id);
-    } catch {
-      // Memory fallback
-    }
+    const store = await getVouchersStore(true);
+    const updatedClaims = store.claims.filter((c) => c.id !== id);
+    await saveVouchersStore({ ...store, claims: updatedClaims });
 
     return NextResponse.json({ success: true, message: "Claim record removed." });
   } catch (err) {

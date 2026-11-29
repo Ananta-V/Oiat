@@ -25,6 +25,7 @@ import {
   Upload,
   Layers,
   Settings,
+  Menu,
 } from "lucide-react";
 
 type ProductVariant = {
@@ -114,6 +115,7 @@ export default function AdminPage() {
   const [contextFilter, setContextFilter] = useState("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [productSearch, setProductSearch] = useState("");
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   // Vouchers state
   const [vouchers, setVouchers] = useState<{
@@ -351,7 +353,7 @@ export default function AdminPage() {
       const res = await fetch("/api/admin/products");
       const data = await res.json();
       if (data.products) {
-        setProducts(data.products.filter((p: any) => p.category !== "__settings__" && p.id !== "site_settings"));
+        setProducts(data.products.filter((p: any) => p.category !== "__settings__" && p.id !== "site_settings" && p.id !== "site_vouchers"));
       }
     } catch (e) {
       console.error("Failed loading products", e);
@@ -418,6 +420,15 @@ export default function AdminPage() {
     }
 
     setIsScratchingClaimId(claim.id);
+    // Optimistic UI update so numbers sync instantly
+    setClaimedVouchers((prev) =>
+      prev.map((c) =>
+        c.id === claim.id
+          ? { ...c, status: "scratched", scratchedAt: new Date().toISOString(), notes: `Scratched off for ${claim.customerName}` }
+          : c
+      )
+    );
+
     try {
       const res = await fetch("/api/admin/vouchers/claims", {
         method: "POST",
@@ -434,9 +445,9 @@ export default function AdminPage() {
         throw new Error(err.error || "Failed to scratch off voucher.");
       }
 
-      await loadClaimedVouchers();
-      alert(`Voucher ${claim.voucherCode} for ${claim.customerName} marked as Scratched Off! ✂️`);
+      await Promise.all([loadClaimedVouchers(), loadVouchers()]);
     } catch (err: unknown) {
+      await loadClaimedVouchers();
       alert(err instanceof Error ? err.message : "Error scratching off voucher.");
     } finally {
       setIsScratchingClaimId(null);
@@ -450,6 +461,11 @@ export default function AdminPage() {
     voucherCode: string;
   }) {
     setIsScratchingClaimId(claim.id);
+    // Optimistic UI update
+    setClaimedVouchers((prev) =>
+      prev.map((c) => (c.id === claim.id ? { ...c, status: "active", scratchedAt: undefined } : c))
+    );
+
     try {
       const res = await fetch("/api/admin/vouchers/claims", {
         method: "POST",
@@ -462,8 +478,9 @@ export default function AdminPage() {
         throw new Error(err.error || "Failed to restore voucher.");
       }
 
-      await loadClaimedVouchers();
+      await Promise.all([loadClaimedVouchers(), loadVouchers()]);
     } catch (err: unknown) {
+      await loadClaimedVouchers();
       alert(err instanceof Error ? err.message : "Error restoring voucher.");
     } finally {
       setIsScratchingClaimId(null);
@@ -547,13 +564,19 @@ export default function AdminPage() {
   async function handleDeleteVoucher(v: any) {
     if (!confirm(`Are you sure you want to delete voucher ${v.code}?`)) return;
 
+    // Optimistically remove from state immediately
+    setVouchers((prev) =>
+      prev.filter((item) => item.id !== v.id && item.code.toUpperCase() !== v.code.toUpperCase())
+    );
+
     try {
-      await fetch(`/api/admin/vouchers?id=${encodeURIComponent(v.id)}`, {
+      await fetch(`/api/admin/vouchers?id=${encodeURIComponent(v.id)}&code=${encodeURIComponent(v.code)}`, {
         method: "DELETE",
       });
-      await loadVouchers();
+      await Promise.all([loadVouchers(), loadClaimedVouchers()]);
     } catch (err) {
       console.error("Failed deleting voucher", err);
+      await loadVouchers();
     }
   }
 
@@ -970,6 +993,15 @@ export default function AdminPage() {
         </div>
 
         <div className="admin-header-actions">
+          <button
+            type="button"
+            className="admin-mobile-menu-btn"
+            onClick={() => setIsMobileNavOpen(true)}
+            aria-label="Open navigation sidebar"
+          >
+            <Menu size={16} />
+            <span>Menu</span>
+          </button>
           <Link href="/" className="admin-btn-outline" target="_blank">
             <Store size={14} /> Storefront
           </Link>
@@ -978,6 +1010,127 @@ export default function AdminPage() {
           </button>
         </div>
       </header>
+
+      {/* MOBILE SIDEBAR DRAWER */}
+      <div
+        className={`admin-mobile-drawer ${isMobileNavOpen ? "open" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Admin Navigation"
+      >
+        <div className="admin-drawer-header">
+          <div className="admin-drawer-brand">
+            <div className="admin-drawer-logo">🍫</div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16, color: "#f6f0e6" }}>OiAI Studio</h3>
+              <p style={{ margin: 0, fontSize: 11, color: "#a89a8c" }}>Admin &amp; Operations</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="admin-drawer-close"
+            onClick={() => setIsMobileNavOpen(false)}
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="admin-drawer-nav">
+          <button
+            type="button"
+            className={`admin-drawer-item ${activeTab === "products" ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab("products");
+              setIsMobileNavOpen(false);
+            }}
+          >
+            <Package size={17} />
+            <span>Products</span>
+            <span className="admin-drawer-badge">{products.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-drawer-item ${activeTab === "orders" ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab("orders");
+              setIsMobileNavOpen(false);
+            }}
+          >
+            <ShoppingBag size={17} />
+            <span>Orders</span>
+            <span className="admin-drawer-badge">{orders.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-drawer-item ${activeTab === "feedback" ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab("feedback");
+              setIsMobileNavOpen(false);
+            }}
+          >
+            <MessageSquare size={17} />
+            <span>Taste Notes &amp; Feedback</span>
+            <span className="admin-drawer-badge">{feedbacks.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-drawer-item ${activeTab === "settings" ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab("settings");
+              setIsMobileNavOpen(false);
+            }}
+          >
+            <Settings size={17} />
+            <span>Settings &amp; Samples</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-drawer-item ${activeTab === "vouchers" ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab("vouchers");
+              setIsMobileNavOpen(false);
+            }}
+          >
+            <Tag size={17} />
+            <span>Vouchers &amp; Claims</span>
+            <span className="admin-drawer-badge">{vouchers.length}</span>
+          </button>
+        </div>
+
+        <div className="admin-drawer-footer">
+          <Link
+            href="/"
+            target="_blank"
+            className="admin-drawer-footer-link"
+            onClick={() => setIsMobileNavOpen(false)}
+          >
+            <Store size={15} /> Storefront
+          </Link>
+          <button
+            type="button"
+            className="admin-drawer-logout-btn"
+            onClick={() => {
+              setIsMobileNavOpen(false);
+              handleLogout();
+            }}
+          >
+            <LogOut size={15} /> Log out
+          </button>
+        </div>
+      </div>
+
+      {/* BACKDROP OVERLAY */}
+      {isMobileNavOpen && (
+        <div
+          className="admin-mobile-backdrop"
+          onClick={() => setIsMobileNavOpen(false)}
+        />
+      )}
 
       <main className="admin-container">
         {/* METRICS / STATS CARDS */}
@@ -1806,32 +1959,43 @@ export default function AdminPage() {
                           <td>
                             {(() => {
                               const limit = v.maxClaims;
-                              const count = v.claimsCount || 0;
+                              const matching = claimedVouchers.filter(
+                                (c) => c.voucherCode.toUpperCase() === v.code.toUpperCase()
+                              );
+                              const count = matching.length;
+                              const activeCount = matching.filter((c) => c.status === "active").length;
                               const isExhausted = Boolean(limit && count >= limit);
                               return (
-                                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                                  <span
-                                    style={{
-                                      fontFamily: "monospace",
-                                      fontWeight: 700,
-                                      fontSize: 12,
-                                      color: isExhausted ? "#ff8b8b" : "#dfc58b",
-                                    }}
-                                  >
-                                    {count} / {limit ?? "∞"}
-                                  </span>
-                                  {isExhausted && (
+                                <div style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                                     <span
                                       style={{
-                                        fontSize: 10,
-                                        padding: "1px 6px",
-                                        borderRadius: 4,
-                                        background: "rgba(220, 53, 69, 0.2)",
-                                        color: "#ff8b8b",
-                                        fontWeight: 600,
+                                        fontFamily: "monospace",
+                                        fontWeight: 700,
+                                        fontSize: 12,
+                                        color: isExhausted ? "#ff8b8b" : "#dfc58b",
                                       }}
                                     >
-                                      Full
+                                      {count} / {limit ?? "∞"}
+                                    </span>
+                                    {isExhausted && (
+                                      <span
+                                        style={{
+                                          fontSize: 10,
+                                          padding: "1px 6px",
+                                          borderRadius: 4,
+                                          background: "rgba(220, 53, 69, 0.2)",
+                                          color: "#ff8b8b",
+                                          fontWeight: 600,
+                                        }}
+                                      >
+                                        Full
+                                      </span>
+                                    )}
+                                  </div>
+                                  {count > 0 && (
+                                    <span style={{ fontSize: 10, color: "#8a7d70" }}>
+                                      {activeCount} active · {count - activeCount} redeemed
                                     </span>
                                   )}
                                 </div>

@@ -25,7 +25,7 @@ export async function GET() {
 
     // Filter out internal rows
     const cleanSupabase = data.filter(
-      (p: any) => p.category !== "__settings__" && p.id !== "site_settings"
+      (p: any) => p.category !== "__settings__" && p.id !== "site_settings" && p.id !== "site_vouchers"
     );
 
     // Give priority to canonical element definitions in FALLBACK_PRODUCTS

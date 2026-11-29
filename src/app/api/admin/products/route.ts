@@ -33,7 +33,7 @@ export async function GET() {
     }
 
     const cleanProducts = (data || []).filter(
-      (p: any) => p.category !== "__settings__" && p.id !== "site_settings"
+      (p: any) => p.category !== "__settings__" && p.id !== "site_settings" && p.id !== "site_vouchers"
     );
 
     // Merge fallback products with cleanProducts so canonical elements take priority

@@ -1,80 +1,37 @@
 import { NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import {
-  calculateVoucherDiscount,
-  type Voucher,
-  getMemoryVouchers,
-  getMemoryClaims,
-} from "@/lib/vouchers";
+import { calculateVoucherDiscount } from "@/lib/vouchers";
+import { getVouchersStore } from "@/lib/vouchers-server";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  // Count live claims per voucher
-  const claims = getMemoryClaims();
-  const countMap = new Map<string, number>();
-  for (const c of claims) {
-    const code = c.voucherCode.toUpperCase();
-    countMap.set(code, (countMap.get(code) || 0) + 1);
-  }
-
   try {
-    const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("vouchers")
-      .select("*")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false });
+    const store = await getVouchersStore();
 
-    let vouchers: Voucher[] = [];
-
-    if (!error && data && data.length > 0) {
-      vouchers = data.map((v) => ({
-        id: v.id,
-        code: v.code,
-        discountType: v.discount_type,
-        discountValue: v.discount_value,
-        minOrderAmount: v.min_order_amount,
-        maxDiscount: v.max_discount,
-        maxClaims: v.max_claims ?? 30,
-        claimsCount: countMap.get(v.code.toUpperCase()) ?? v.claims_count ?? 0,
-        description: v.description,
-        isActive: v.is_active,
-        usageCount: v.usage_count,
-        createdAt: v.created_at,
-        updatedAt: v.updated_at,
-      }));
-    } else {
-      vouchers = getMemoryVouchers().map((v) => ({
-        ...v,
-        claimsCount: countMap.get(v.code.toUpperCase()) ?? v.claimsCount ?? 0,
-      }));
+    // Live counts
+    const countMap = new Map<string, number>();
+    for (const c of store.claims) {
+      const code = c.voucherCode.toUpperCase();
+      countMap.set(code, (countMap.get(code) || 0) + 1);
     }
 
-    // A voucher goes off after its maxClaims limit is reached (e.g. 30 people)
-    const availableVouchers = vouchers.filter((v) => {
+    // A voucher goes off after its maxClaims limit is reached (e.g. 30 people) or if inactive
+    const availableVouchers = store.vouchers.filter((v) => {
       if (!v.isActive) return false;
       const count = countMap.get(v.code.toUpperCase()) ?? v.claimsCount ?? 0;
       if (v.maxClaims && count >= v.maxClaims) {
         return false; // Automatically goes off!
       }
       return true;
-    });
+    }).map((v) => ({
+      ...v,
+      claimsCount: countMap.get(v.code.toUpperCase()) ?? 0,
+    }));
 
     return NextResponse.json({ vouchers: availableVouchers });
-  } catch {
-    const available = getMemoryVouchers()
-      .map((v) => ({
-        ...v,
-        claimsCount: countMap.get(v.code.toUpperCase()) ?? v.claimsCount ?? 0,
-      }))
-      .filter((v) => {
-        if (!v.isActive) return false;
-        const count = countMap.get(v.code.toUpperCase()) ?? v.claimsCount ?? 0;
-        return !v.maxClaims || count < v.maxClaims;
-      });
-
-    return NextResponse.json({ vouchers: available });
+  } catch (err) {
+    console.error("[GET /api/vouchers] Error:", err);
+    return NextResponse.json({ vouchers: [] });
   }
 }
 
@@ -89,45 +46,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ valid: false, message: "Please provide a voucher code." }, { status: 400 });
     }
 
-    let voucher: Voucher | undefined;
-
-    try {
-      const supabase = getSupabaseAdmin();
-      const { data, error } = await supabase
-        .from("vouchers")
-        .select("*")
-        .ilike("code", code)
-        .eq("is_active", true)
-        .single();
-
-      if (!error && data) {
-        voucher = {
-          id: data.id,
-          code: data.code,
-          discountType: data.discount_type,
-          discountValue: data.discount_value,
-          minOrderAmount: data.min_order_amount,
-          maxDiscount: data.max_discount,
-          maxClaims: data.max_claims ?? 30,
-          description: data.description,
-          isActive: data.is_active,
-          usageCount: data.usage_count,
-        };
-      }
-    } catch {
-      // Fallback to memory
-    }
-
-    if (!voucher) {
-      voucher = getMemoryVouchers().find((v) => v.code.toUpperCase() === code && v.isActive);
-    }
+    const store = await getVouchersStore();
+    const voucher = store.vouchers.find((v) => v.code.toUpperCase() === code && v.isActive);
 
     if (!voucher) {
       return NextResponse.json({ valid: false, message: "Invalid or expired voucher code." }, { status: 404 });
     }
 
     // Attach live claim count
-    const claims = getMemoryClaims();
+    const claims = store.claims;
     const count = claims.filter((c) => c.voucherCode.toUpperCase() === code).length;
     voucher.claimsCount = count;
 

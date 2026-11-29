@@ -1385,8 +1385,6 @@ export function initializeOiAI() {
     }).filter((item: any) => item.product);
     if (!items.length) return;
     const subtotal = getCartTotals();
-    const remaining = Math.max(0, freeDeliveryAt - subtotal);
-    const deliveryText = remaining === 0 ? 'Free Delivery' : 'Standard Delivery';
 
     let appliedVoucher = null;
     try {
@@ -1428,7 +1426,7 @@ export function initializeOiAI() {
 
     const total = Math.max(0, subtotal - discount);
     const orderLines = items.map(it => `• ${it.qty}x ${it.product.name} (Box of ${it.pieces} pieces) - ${money(it.unitPrice * it.qty)}`).join('\n');
-    const message = `Hi Laxmi! I'd love to place an order from OiAI Chocolates:${customerInfo}\n\n${orderLines}\n\nSubtotal: ${money(subtotal)}${voucherText}\nDelivery: ${deliveryText}\nTotal: ${money(total)}\n\nPlease let me know how to coordinate payment and delivery in Hyderabad!`;
+    const message = `Hi Laxmi! I'd love to place an order from OiAI Chocolates:${customerInfo}\n\n${orderLines}\n\nSubtotal: ${money(subtotal)}${voucherText}\nTotal: ${money(total)}\n\nPlease let me know how to coordinate payment and delivery in Hyderabad!`;
 
     const waUrl = `https://wa.me/916303648554?text=${encodeURIComponent(message)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');

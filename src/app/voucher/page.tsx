@@ -48,12 +48,25 @@ export default function VoucherPage() {
     fetch("/api/vouchers")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.vouchers && Array.isArray(data.vouchers) && data.vouchers.length > 0) {
+        if (data && Array.isArray(data.vouchers)) {
           setVouchers(data.vouchers);
+          // If the previously selected voucher is no longer in available vouchers, clear it
+          const storedV = localStorage.getItem("oiai_voucher");
+          if (storedV) {
+            try {
+              const parsedV = JSON.parse(storedV);
+              if (parsedV?.code && !data.vouchers.some((v: Voucher) => v.code === parsedV.code)) {
+                setSelectedVoucher(null);
+                localStorage.removeItem("oiai_voucher");
+              }
+            } catch {
+              // ignore
+            }
+          }
         }
       })
       .catch(() => {
-        // Fallback already set to DEFAULT_VOUCHERS
+        // network error
       });
 
     // Load claimed voucher codes from localStorage
@@ -278,7 +291,13 @@ export default function VoucherPage() {
 
         {/* Voucher Cards List */}
         <div className="voucher-list">
-          {activeVouchers.map((voucher) => {
+          {activeVouchers.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "40px 16px", color: "#ad9a89", background: "rgba(255,255,255,0.03)", borderRadius: 16 }}>
+              <p style={{ margin: "0 0 8px", fontSize: 16, color: "#f6f0e6", fontWeight: 600 }}>No vouchers available right now</p>
+              <p style={{ margin: 0, fontSize: 13 }}>Check back soon for fresh seasonal offers and surprise discounts ♥</p>
+            </div>
+          ) : (
+            activeVouchers.map((voucher) => {
             const isSelected = selectedVoucher?.code === voucher.code;
             const isClaimed = claimedCodes.includes(voucher.code);
             const isPercentage = voucher.discountType === "percentage";
@@ -351,7 +370,8 @@ export default function VoucherPage() {
                 </div>
               </div>
             );
-          })}
+          })
+          )}
         </div>
 
         {/* Primary OK Action: Return to Store & Open Bag */}

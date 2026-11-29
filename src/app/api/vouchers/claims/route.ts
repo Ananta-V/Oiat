@@ -1,12 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import {
-  type ClaimedVoucher,
-  getMemoryClaims,
-  setMemoryClaims,
-  getMemoryVouchers,
-  setMemoryVouchers,
-} from "@/lib/vouchers";
+import { type ClaimedVoucher } from "@/lib/vouchers";
+import { getVouchersStore, addClaimToStore } from "@/lib/vouchers-server";
 
 export const runtime = "nodejs";
 
@@ -14,19 +8,19 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const email = searchParams.get("email");
-    const claims = getMemoryClaims();
+    const store = await getVouchersStore();
 
     if (email) {
-      const filtered = claims.filter(
+      const filtered = store.claims.filter(
         (c) => c.customerEmail.toLowerCase() === email.trim().toLowerCase()
       );
       return NextResponse.json({ claims: filtered });
     }
 
-    return NextResponse.json({ claims });
+    return NextResponse.json({ claims: store.claims });
   } catch (err) {
     console.error("[GET /api/vouchers/claims] Error:", err);
-    return NextResponse.json({ claims: getMemoryClaims() });
+    return NextResponse.json({ claims: [] });
   }
 }
 
@@ -45,8 +39,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const currentClaims = getMemoryClaims();
-    const existing = currentClaims.find(
+    const store = await getVouchersStore(true);
+    const existing = store.claims.find(
       (c) =>
         c.customerEmail.toLowerCase() === customerEmail.toLowerCase() &&
         c.voucherCode.toUpperCase() === voucherCode.toUpperCase()
@@ -63,11 +57,11 @@ export async function POST(request: Request) {
     }
 
     // Check claim count against voucher limit
-    const matchingClaims = currentClaims.filter(
+    const matchingClaims = store.claims.filter(
       (c) => c.voucherCode.toUpperCase() === voucherCode.toUpperCase()
     );
 
-    const voucher = getMemoryVouchers().find(
+    const voucher = store.vouchers.find(
       (v) => v.code.toUpperCase() === voucherCode.toUpperCase()
     );
 
@@ -88,33 +82,12 @@ export async function POST(request: Request) {
       status: "active",
     };
 
-    setMemoryClaims([newClaim, ...currentClaims]);
-
-    // Update claimsCount on memory voucher
-    if (voucher) {
-      const updatedVouchers = getMemoryVouchers().map((v) => {
-        if (v.code.toUpperCase() === voucherCode.toUpperCase()) {
-          return { ...v, claimsCount: matchingClaims.length + 1 };
-        }
-        return v;
-      });
-      setMemoryVouchers(updatedVouchers);
-    }
-
-    // Attempt Supabase insert if table exists
-    try {
-      const supabase = getSupabaseAdmin();
-      await supabase.from("voucher_claims").insert({
-        id: newClaim.id,
-        customer_name: newClaim.customerName,
-        customer_email: newClaim.customerEmail,
-        voucher_code: newClaim.voucherCode,
-        discount_summary: newClaim.discountSummary,
-        claimed_at: newClaim.claimedAt,
-        status: newClaim.status,
-      });
-    } catch {
-      // Memory fallback
+    const added = await addClaimToStore(newClaim);
+    if (!added) {
+      return NextResponse.json(
+        { error: "This voucher has already been redeemed and scratched off." },
+        { status: 400 }
+      );
     }
 
     return NextResponse.json({ success: true, claim: newClaim }, { status: 201 });
