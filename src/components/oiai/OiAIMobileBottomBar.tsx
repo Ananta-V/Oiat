@@ -8,7 +8,7 @@ export default function OiAIMobileBottomBar() {
         <span>🎟️</span> Vouchers
       </a>
       <button className={"mobile-cart-cta"} type={"button"} id={"mobile-cart-open"} aria-label={"Open chocolate bag"}>
-        <span>🛍️</span> Bag (<span id={"mobile-cart-count"}>0</span>)
+        <span>🛍️</span> Bag <span className={"mobile-cart-badge"} id={"mobile-cart-count"}>0</span>
       </button>
       <button className={"mobile-story-cta"} type={"button"} data-feedback-open={"Your OiAI story"}><span>♥</span> Story</button>
     </div>

@@ -1350,7 +1350,7 @@ html, body { max-width:100%; overflow-x:clip; }
 .mobile-bottom-bar { grid-template-columns: repeat(4, 1fr) !important; width: min(390px, calc(100% - 24px)) !important; }
 .mobile-bottom-bar > a, .mobile-bottom-bar .mobile-story-cta, .mobile-bottom-bar .mobile-voucher-cta { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 10px 4px; font-size: 9.5px; font-weight: 800; letter-spacing: .2px; text-decoration: none; color: inherit; }
 .mobile-bottom-bar .mobile-voucher-cta span { font: 14px var(--display); }
-.mobile-bottom-bar .mobile-story-cta { background:#4a1e0d; color:#f8ebcf; border:0; border-radius:0; cursor:pointer; }
+.mobile-bottom-bar .mobile-story-cta { background:transparent; color:#4b1e0d; border:0; border-radius:999px; cursor:pointer; }
 @media(max-width:700px) { .mobile-bottom-bar { display:grid!important; } }
 .mobile-bottom-bar > span[hidden], [hidden] { display:none !important; }
 /* Keep the rope visible behind each row without putting it over the photographs or words. */
@@ -1401,7 +1401,7 @@ html, body { max-width:100%; overflow-x:clip; }
 .mobile-bottom-bar { grid-template-columns: repeat(4, 1fr) !important; width: min(390px, calc(100% - 24px)) !important; }
 .mobile-bottom-bar > a, .mobile-bottom-bar .mobile-story-cta, .mobile-bottom-bar .mobile-voucher-cta { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 10px 4px; font-size: 9.5px; font-weight: 800; letter-spacing: .2px; text-decoration: none; color: inherit; }
 .mobile-bottom-bar .mobile-voucher-cta span { font: 14px var(--display); }
-.mobile-bottom-bar .mobile-story-cta { background:#4a1e0d; color:#f8ebcf; border:0; border-radius:0; cursor:pointer; }
+.mobile-bottom-bar .mobile-story-cta { background:transparent; color:#4b1e0d; border:0; border-radius:999px; cursor:pointer; }
 [hidden] { display:none!important; }
 .category-card .category-tap-cue { font-size:10px; line-height:1.45; }
 /* Rope remains behind the hanging snapshots; the photo, label and footer occupy their own rows. */
@@ -4455,21 +4455,40 @@ body.intro-active { overflow:hidden !important; }
 }
 
 .mobile-cart-cta {
-  background: #3e190e !important;
-  color: #f7e6c9 !important;
+  background: #4b1e0d !important;
+  color: #fbf3e2 !important;
   border: 0 !important;
+  border-radius: 9999px !important;
   cursor: pointer !important;
-  display: flex !important;
+  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 5px !important;
   font-weight: 800 !important;
   font-size: 10px !important;
   letter-spacing: 0.2px !important;
+  white-space: nowrap !important;
+  height: 38px !important;
+  padding: 0 8px !important;
+  box-shadow: 0 2px 8px rgba(75, 30, 13, 0.25) !important;
 }
 
 .mobile-cart-cta:active {
-  background: #250d06 !important;
+  background: #2d1008 !important;
+}
+
+.mobile-cart-badge {
+  display: inline-grid !important;
+  place-items: center !important;
+  min-width: 17px !important;
+  height: 17px !important;
+  padding: 0 4px !important;
+  background: #ddb778 !important;
+  color: #2d1008 !important;
+  border-radius: 999px !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
 }
 
 /* Product Card Cart & Quantity Controls */
@@ -5240,3 +5259,89 @@ body.intro-active { overflow:hidden !important; }
     padding: 7px 9px !important;
   }
 }
+
+/* ================= MOBILE BOTTOM BAR HARMONIOUS PILL ================= */
+.mobile-bottom-bar {
+  width: min(390px, calc(100% - 20px)) !important;
+  height: 52px !important;
+  background: rgba(251, 243, 226, 0.96) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(75, 30, 13, 0.22) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 10px 30px rgba(45, 16, 7, 0.16) !important;
+  padding: 4px 6px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+@media (max-width: 700px) {
+  .mobile-bottom-bar {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 1.18fr 0.92fr !important;
+    align-items: center !important;
+    gap: 3px !important;
+  }
+}
+
+.mobile-bottom-bar > a,
+.mobile-bottom-bar > button {
+  min-width: 0 !important;
+  height: 42px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 0 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #4b1e0d !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.2px !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  border-radius: 9999px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  box-sizing: border-box !important;
+}
+
+.mobile-bottom-bar span {
+  font: 14px var(--display);
+}
+
+.mobile-bottom-bar .mobile-story-cta {
+  background: transparent !important;
+  color: #4b1e0d !important;
+  border-radius: 9999px !important;
+}
+
+.mobile-bottom-bar .mobile-cart-cta {
+  background: #4b1e0d !important;
+  color: #fbf3e2 !important;
+  border-radius: 9999px !important;
+  height: 40px !important;
+  padding: 0 8px !important;
+  box-shadow: 0 2px 8px rgba(75, 30, 13, 0.25) !important;
+  white-space: nowrap !important;
+}
+
+.mobile-bottom-bar .mobile-cart-cta:active {
+  background: #2d1008 !important;
+}
+
+.mobile-cart-badge {
+  display: inline-grid !important;
+  place-items: center !important;
+  min-width: 17px !important;
+  height: 17px !important;
+  padding: 0 4px !important;
+  background: #ddb778 !important;
+  color: #2d1008 !important;
+  border-radius: 999px !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
