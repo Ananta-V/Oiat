@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/admin-auth";
-import { getSupabaseAdmin } from "@/lib/supabase";
+import { getSupabaseAdmin, parseProductVariants } from "@/lib/supabase";
 import { FALLBACK_PRODUCTS } from "@/data/fallback-products";
 
 export const runtime = "nodejs";
@@ -20,7 +20,14 @@ export async function GET() {
 
     if (error) {
       if (error.code === "PGRST205") {
-        return NextResponse.json({ products: FALLBACK_PRODUCTS, tableMissing: true, isDefault: true });
+        return NextResponse.json({
+          products: FALLBACK_PRODUCTS.map((p) => ({
+            ...p,
+            variants: parseProductVariants(p),
+          })),
+          tableMissing: true,
+          isDefault: true,
+        });
       }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -37,9 +44,15 @@ export async function GET() {
 
     const mergedProducts = cleanProducts.map((sp: any) => {
       const fb = fallbackMap.get(String(sp.id)) || fallbackSlugMap.get(sp.slug);
-      if (!fb) return sp;
+      if (!fb) {
+        return {
+          ...sp,
+          weight: (sp.weight || "").split("~")[0].trim() || "Box of 6 pieces",
+          variants: parseProductVariants(sp),
+        };
+      }
       seenFallbackIds.add(String(fb.id));
-      return {
+      const combined = {
         ...fb,
         ...sp,
         image: sp.image && sp.image.startsWith("/") ? sp.image : fb.image,
@@ -50,14 +63,21 @@ export async function GET() {
         tagline: sp.tagline || fb.tagline,
         badge: sp.badge || fb.badge,
         category: sp.category || fb.category,
-        weight: sp.weight || fb.weight,
+        weight: (sp.weight || fb.weight || "Box of 6 pieces").split("~")[0].trim(),
         price: Number(sp.price) || fb.price,
+      };
+      return {
+        ...combined,
+        variants: parseProductVariants(sp.weight && sp.weight.includes("~") ? sp : fb),
       };
     });
 
     FALLBACK_PRODUCTS.forEach((fb) => {
       if (!seenFallbackIds.has(String(fb.id))) {
-        mergedProducts.push(fb);
+        mergedProducts.push({
+          ...fb,
+          variants: parseProductVariants(fb),
+        });
       }
     });
 
@@ -133,7 +153,24 @@ export async function POST(request: Request) {
       }
     }
 
-    payload.price = Math.max(0, parseInt(String(body.price), 10) || 0);
+    if (body.variants && Array.isArray(body.variants) && body.variants.length > 0) {
+      const validTiers = body.variants
+        .map((v: any) => ({
+          pieces: Math.max(1, parseInt(String(v.pieces), 10) || 6),
+          price: Math.max(0, parseInt(String(v.price), 10) || 0),
+        }))
+        .filter((v: any) => v.pieces > 0 && v.price >= 0);
+
+      if (validTiers.length > 0) {
+        const baseWeight = (body.weight || payload.weight || "Box of 6 pieces").split("~")[0].trim();
+        payload.weight = `${baseWeight} ~ ${validTiers.map((v: any) => `${v.pieces}:${v.price}`).join(",")}`;
+        if (!body.price || Number(body.price) <= 0) {
+          payload.price = validTiers[0].price;
+        }
+      }
+    }
+
+    payload.price = Math.max(0, parseInt(String(payload.price), 10) || 0);
     payload.category = String(payload.category || "Filled Centres").trim();
     if (!payload.slug || !String(payload.slug).trim()) {
       payload.slug = String(body.name)
@@ -155,7 +192,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, product: data });
+    return NextResponse.json({
+      success: true,
+      product: {
+        ...data,
+        variants: parseProductVariants(data),
+      },
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

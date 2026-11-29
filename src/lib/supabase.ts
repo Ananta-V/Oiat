@@ -28,6 +28,43 @@ export function getSupabaseAdmin(): SupabaseClient {
   return adminClient;
 }
 
+export type ProductVariant = {
+  pieces: number;
+  price: number;
+  label?: string;
+};
+
+export function parseProductVariants(p: any): ProductVariant[] {
+  if (Array.isArray(p?.variants) && p.variants.length > 0) {
+    return p.variants.map((v: any) => ({
+      pieces: Number(v.pieces) || 6,
+      price: Number(v.price) || Number(p.price) || 0,
+      label: v.label || `${v.pieces || 6} Pcs`,
+    }));
+  }
+
+  if (p?.weight && typeof p.weight === "string" && p.weight.includes("~")) {
+    const rawTiers = p.weight.split("~")[1].trim();
+    const parsed = rawTiers.split(",").map((pair: string) => {
+      const parts = pair.split(":");
+      const pcs = parseInt(parts[0]?.trim() || "", 10);
+      const prc = parseInt(parts[1]?.trim() || "", 10);
+      if (!Number.isNaN(pcs) && !Number.isNaN(prc) && pcs > 0) {
+        return { pieces: pcs, price: prc, label: `${pcs} Pcs` };
+      }
+      return null;
+    }).filter(Boolean) as ProductVariant[];
+    if (parsed.length > 0) return parsed;
+  }
+
+  const basePrice = Number(p?.price) || 349;
+  return [
+    { pieces: 3, price: Math.max(10, Math.round((basePrice * 0.55) / 10) * 10), label: "3 Pcs" },
+    { pieces: 6, price: basePrice, label: "6 Pcs" },
+    { pieces: 12, price: Math.max(20, Math.round((basePrice * 1.9) / 10) * 10), label: "12 Pcs" },
+  ];
+}
+
 export type ProductRecord = {
   id: string;
   name: string;
@@ -46,6 +83,7 @@ export type ProductRecord = {
   rating?: number;
   review_count?: number;
   is_active?: boolean;
+  variants?: ProductVariant[];
   created_at?: string;
   updated_at?: string;
 };

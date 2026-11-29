@@ -27,6 +27,12 @@ import {
   Settings,
 } from "lucide-react";
 
+type ProductVariant = {
+  pieces: number;
+  price: number;
+  label?: string;
+};
+
 type ProductItem = {
   id: string;
   name: string;
@@ -45,6 +51,7 @@ type ProductItem = {
   rating?: number;
   review_count?: number;
   is_active?: boolean;
+  variants?: ProductVariant[];
 };
 
 type OrderItem = {
@@ -1113,6 +1120,11 @@ export default function AdminPage() {
                       image: "/images/oiai/photo-milkPralines-02cd3864aed0.jpg",
                       weight: "Box of 6 pieces (120g)",
                       is_active: true,
+                      variants: [
+                        { pieces: 3, price: 180 },
+                        { pieces: 6, price: 349 },
+                        { pieces: 12, price: 680 },
+                      ],
                     });
                     setProductModalTab("card");
                   }}
@@ -1276,10 +1288,31 @@ export default function AdminPage() {
                       </div>
                       {p.tagline && <p className="admin-product-tagline">“{p.tagline}”</p>}
 
-                      <div className="admin-product-footer">
-                        <div className="admin-product-price">
-                          ₹{p.price}
-                          <small>{p.weight ? `· ${p.weight}` : ""}</small>
+                      <div className="admin-product-footer" style={{ alignItems: "flex-start" }}>
+                        <div>
+                          <div className="admin-product-price">
+                            ₹{p.price}
+                            <small>{p.weight ? `· ${p.weight}` : ""}</small>
+                          </div>
+                          {p.variants && p.variants.length > 0 && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                              {p.variants.map((v, i) => (
+                                <span
+                                  key={i}
+                                  style={{
+                                    fontSize: 10,
+                                    padding: "2px 6px",
+                                    borderRadius: 6,
+                                    background: "rgba(223,197,139,0.12)",
+                                    color: "#dfc58b",
+                                    border: "1px solid rgba(223,197,139,0.25)",
+                                  }}
+                                >
+                                  {v.pieces} Pcs: ₹{v.price}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -1288,7 +1321,16 @@ export default function AdminPage() {
                           onClick={() => {
                             setIsNewCatMode(false);
                             setInlineNewCat("");
-                            setEditingProduct(p);
+                            setEditingProduct({
+                              ...p,
+                              variants: p.variants && p.variants.length > 0
+                                ? p.variants
+                                : [
+                                    { pieces: 3, price: Math.max(10, Math.round((p.price * 0.55) / 10) * 10) },
+                                    { pieces: 6, price: p.price },
+                                    { pieces: 12, price: Math.max(20, Math.round((p.price * 1.9) / 10) * 10) },
+                                  ],
+                            });
                             setProductModalTab("card");
                           }}
                         >
@@ -2316,8 +2358,167 @@ export default function AdminPage() {
                         className="admin-input"
                         value={editingProduct.weight || ""}
                         onChange={(e) => setEditingProduct({ ...editingProduct, weight: e.target.value })}
-                        placeholder="Box of 8 pieces (140g)"
+                        placeholder="Box of 6 pieces (120g)"
                       />
+                    </div>
+                  </div>
+
+                  {/* PIECE & PRICE TIERS (BOX PACKAGING VARIANTS) */}
+                  <div
+                    className="admin-form-group"
+                    style={{
+                      background: "rgba(223,197,139,0.05)",
+                      padding: "14px 16px",
+                      borderRadius: 10,
+                      border: "1px solid rgba(223,197,139,0.25)",
+                      marginTop: 6,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                      <div>
+                        <label style={{ fontSize: 13, fontWeight: 700, color: "#dfc58b", margin: 0 }}>
+                          Piece &amp; Price Tiers (e.g. 3 Pcs ₹60, 6 Pcs ₹110, 12 Pcs ₹220)
+                        </label>
+                        <p style={{ margin: "2px 0 0", fontSize: 11, color: "#ad9a89" }}>
+                          Customers can select piece counts on the card and the price will update dynamically.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-btn-gold"
+                        style={{ padding: "4px 10px", fontSize: 11, height: 28 }}
+                        onClick={() => {
+                          const cur = editingProduct.variants && editingProduct.variants.length > 0
+                            ? editingProduct.variants
+                            : [
+                                { pieces: 3, price: 180 },
+                                { pieces: 6, price: editingProduct.price || 349 },
+                              ];
+                          const lastTier = cur[cur.length - 1];
+                          const nextPieces = lastTier ? (lastTier.pieces >= 12 ? lastTier.pieces + 6 : lastTier.pieces * 2) : 12;
+                          const nextPrice = lastTier ? Math.round((lastTier.price * 1.85) / 10) * 10 : 680;
+                          setEditingProduct({
+                            ...editingProduct,
+                            variants: [...cur, { pieces: nextPieces, price: nextPrice }],
+                          });
+                        }}
+                      >
+                        <Plus size={12} />
+                        <span>Add Tier</span>
+                      </button>
+                    </div>
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {(editingProduct.variants && editingProduct.variants.length > 0
+                        ? editingProduct.variants
+                        : [
+                            { pieces: 3, price: Math.max(10, Math.round(((editingProduct.price || 349) * 0.55) / 10) * 10) },
+                            { pieces: 6, price: editingProduct.price || 349 },
+                            { pieces: 12, price: Math.max(20, Math.round(((editingProduct.price || 349) * 1.9) / 10) * 10) },
+                          ]
+                      ).map((tier, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "1fr 1fr auto",
+                            gap: 10,
+                            alignItems: "center",
+                            background: "rgba(0,0,0,0.3)",
+                            padding: "8px 12px",
+                            borderRadius: 8,
+                            border: "1px solid rgba(255,255,255,0.08)",
+                          }}
+                        >
+                          <div>
+                            <label style={{ fontSize: 10, color: "#ad9a89", display: "block", marginBottom: 3 }}>
+                              Pieces Count
+                            </label>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                className="admin-input"
+                                style={{ height: 32, padding: "4px 8px", fontSize: 12 }}
+                                value={tier.pieces === 0 ? "" : tier.pieces}
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0;
+                                  const cur = editingProduct.variants && editingProduct.variants.length > 0
+                                    ? [...editingProduct.variants]
+                                    : [
+                                        { pieces: 3, price: 180 },
+                                        { pieces: 6, price: editingProduct.price || 349 },
+                                        { pieces: 12, price: 680 },
+                                      ];
+                                  if (!cur[idx]) return;
+                                  cur[idx] = { ...cur[idx], pieces: val };
+                                  setEditingProduct({ ...editingProduct, variants: cur });
+                                }}
+                                placeholder="6"
+                              />
+                              <span style={{ fontSize: 11, color: "#dfc58b", fontWeight: 600 }}>Pcs</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label style={{ fontSize: 10, color: "#ad9a89", display: "block", marginBottom: 3 }}>
+                              Price (INR ₹)
+                            </label>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                              <span style={{ fontSize: 12, color: "#dfc58b", fontWeight: 700 }}>₹</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                className="admin-input"
+                                style={{ height: 32, padding: "4px 8px", fontSize: 12 }}
+                                value={tier.price === 0 ? "" : tier.price}
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0;
+                                  const cur = editingProduct.variants && editingProduct.variants.length > 0
+                                    ? [...editingProduct.variants]
+                                    : [
+                                        { pieces: 3, price: 180 },
+                                        { pieces: 6, price: editingProduct.price || 349 },
+                                        { pieces: 12, price: 680 },
+                                      ];
+                                  if (!cur[idx]) return;
+                                  cur[idx] = { ...cur[idx], price: val };
+                                  setEditingProduct({ ...editingProduct, variants: cur });
+                                }}
+                                placeholder="110"
+                              />
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cur = editingProduct.variants || [];
+                              const updated = cur.filter((_, i) => i !== idx);
+                              setEditingProduct({ ...editingProduct, variants: updated });
+                            }}
+                            disabled={(editingProduct.variants || []).length <= 1}
+                            style={{
+                              background: "rgba(220,53,69,0.15)",
+                              border: "1px solid rgba(220,53,69,0.3)",
+                              color: "#ff8c7a",
+                              borderRadius: 6,
+                              height: 32,
+                              padding: "0 10px",
+                              fontSize: 11,
+                              cursor: (editingProduct.variants || []).length <= 1 ? "not-allowed" : "pointer",
+                              opacity: (editingProduct.variants || []).length <= 1 ? 0.35 : 1,
+                              marginTop: 15,
+                            }}
+                            title="Remove Tier"
+                          >
+                            ✕ Remove
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
 

@@ -25,13 +25,13 @@ export function initializeOiAI() {
   const fallbackPhoto = OIAI_IMAGES.dark;
 
   const CANONICAL_ELEMENTS = [
-    { id: 1, name: 'Almond Crunch', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Shy, romantic, full of surprises', tagline: 'A little nut. A lot of feelings.', ingredients: 'Dark chocolate shell with a roasted almond in the centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'A NUTTY LITTLE SECRET', desc: 'Handcrafted rich chocolate shell filled with a whole roasted crunchy almond in the center.', notes: 'Roasted almond centre · smooth chocolate shell', image: '/images/oiai/almond-crunch.jpg', tint: '#a56842' },
-    { id: 2, name: 'Cashew Dream', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Bold, addictive, impossible to resist', tagline: 'You said just one. We both know.', ingredients: 'Dark chocolate with a whole roasted cashew in the centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'COCOA MEETS CRUNCH', desc: 'Deep dark chocolate domes wrapped around whole roasted golden cashews.', notes: 'Dark chocolate · roasted cashew centre', image: '/images/oiai/cashew-dream.jpg', tint: '#5a2918' },
-    { id: 3, name: 'Nutella Treat', price: 379, weight: 'Box of 6 pieces (125g)', personality: 'Soft-hearted, indulgent, dangerously smooth', tagline: 'Resistance was never an option.', ingredients: 'Dark chocolate shell with a rich Nutella centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'THE SOFT MIDDLE', desc: 'Hand-cast chocolate domes with a rich, molten hazelnut-Nutella filling oozing from the center.', notes: 'Dark chocolate · Nutella centre', image: '/images/oiai/nutella-treat.jpg', tint: '#6c351f' },
-    { id: 4, name: 'Waffer Wonder', price: 399, weight: 'Box of 8 pieces (140g)', personality: 'Chaotic, bubbly, the life of the party', tagline: 'Crunchy wafer crisps tucked under rich handcrafted chocolate.', ingredients: 'Crispy wafer layers and chocolate-chip crunch covered in chocolate', filter: 'Crunch & Crisps', category: 'Crunch & Crisps', kind: 'CRUNCH & CRISPS', badge: 'THE HAPPY CRUNCH', desc: 'Crispy, flaky wafer layers and crunchy crisps covered in thick handcrafted chocolate.', notes: 'Crispy wafers · crunchy crisps · chocolate coating', image: '/images/oiai/wafer-wonder.jpg', tint: '#b77f57' },
-    { id: 5, name: 'Marble Magic', price: 369, weight: 'Box of 6 pieces (120g)', personality: 'Unpredictable, playful, two-sided', tagline: "Can't choose? Neither could we.", ingredients: 'Marbled white and dark chocolate with a creamy swirl interior', filter: 'Milk & Marble', category: 'Milk & Marble', kind: 'MILK & MARBLE', badge: 'TWO TONES, ONE BITE', desc: 'Artisanal marbled swirl blending pure white and deep dark chocolate with a creamy swirl interior.', notes: 'White chocolate · dark chocolate · marbled swirl', image: '/images/oiai/marble-magic.jpg', tint: '#c4936b' },
-    { id: 6, name: 'Dryfruit Delight', price: 379, weight: 'Box of 6 pieces (130g)', personality: 'Rich, wholesome, celebrated and golden', tagline: 'Studded with almonds, pumpkin seeds and cashews.', ingredients: 'Premium white chocolate with roasted almonds, pumpkin seeds and dry fruits', filter: 'Milk & Marble', category: 'Milk & Marble', kind: 'WHITE CHOCOLATE', badge: 'GOLDEN HARVEST', desc: 'Creamy white chocolate packed with roasted almonds, golden cashews, and crunchy pumpkin seeds.', notes: 'White chocolate · roasted dry fruits · pumpkin seeds', image: '/images/oiai/dryfruit-delight.jpg', tint: '#d0a06e' },
-    { id: 7, name: 'Our Chocolate Affair', price: 799, weight: 'Assorted Box of 14 pieces (250g)', personality: 'Grand, generous, the ultimate gift', tagline: 'Our complete collection together on one board.', ingredients: 'Assorted handmade collection of all our signature chocolates', filter: 'Plain Dark', category: 'Plain Dark', kind: 'COLLECTION BOX', badge: 'COMPLETE COLLECTION', desc: 'The grand tasting collection featuring every handcrafted chocolate from our tiny kitchen on one presentation board.', notes: 'Assorted praline & truffle collection · 7 creations', image: '/images/oiai/chocolate-affair.jpg', tint: '#4a2114' }
+    { id: 1, name: 'Almond Crunch', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Shy, romantic, full of surprises', tagline: 'A little nut. A lot of feelings.', ingredients: 'Dark chocolate shell with a roasted almond in the centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'A NUTTY LITTLE SECRET', desc: 'Handcrafted rich chocolate shell filled with a whole roasted crunchy almond in the center.', notes: 'Roasted almond centre · smooth chocolate shell', image: '/images/oiai/almond-crunch.jpg', tint: '#a56842', variants: [{ pieces: 3, price: 180 }, { pieces: 6, price: 349 }, { pieces: 12, price: 680 }] },
+    { id: 2, name: 'Cashew Dream', price: 349, weight: 'Box of 6 pieces (120g)', personality: 'Bold, addictive, impossible to resist', tagline: 'You said just one. We both know.', ingredients: 'Dark chocolate with a whole roasted cashew in the centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'COCOA MEETS CRUNCH', desc: 'Deep dark chocolate domes wrapped around whole roasted golden cashews.', notes: 'Dark chocolate · roasted cashew centre', image: '/images/oiai/cashew-dream.jpg', tint: '#5a2918', variants: [{ pieces: 3, price: 180 }, { pieces: 6, price: 349 }, { pieces: 12, price: 680 }] },
+    { id: 3, name: 'Nutella Treat', price: 379, weight: 'Box of 6 pieces (125g)', personality: 'Soft-hearted, indulgent, dangerously smooth', tagline: 'Resistance was never an option.', ingredients: 'Dark chocolate shell with a rich Nutella centre', filter: 'Filled Centres', category: 'Filled Centres', kind: 'DARK CHOCOLATE', badge: 'THE SOFT MIDDLE', desc: 'Hand-cast chocolate domes with a rich, molten hazelnut-Nutella filling oozing from the center.', notes: 'Dark chocolate · Nutella centre', image: '/images/oiai/nutella-treat.jpg', tint: '#6c351f', variants: [{ pieces: 3, price: 195 }, { pieces: 6, price: 379 }, { pieces: 12, price: 740 }] },
+    { id: 4, name: 'Waffer Wonder', price: 399, weight: 'Box of 8 pieces (140g)', personality: 'Chaotic, bubbly, the life of the party', tagline: 'Crunchy wafer crisps tucked under rich handcrafted chocolate.', ingredients: 'Crispy wafer layers and chocolate-chip crunch covered in chocolate', filter: 'Crunch & Crisps', category: 'Crunch & Crisps', kind: 'CRUNCH & CRISPS', badge: 'THE HAPPY CRUNCH', desc: 'Crispy, flaky wafer layers and crunchy crisps covered in thick handcrafted chocolate.', notes: 'Crispy wafers · crunchy crisps · chocolate coating', image: '/images/oiai/wafer-wonder.jpg', tint: '#b77f57', variants: [{ pieces: 4, price: 210 }, { pieces: 8, price: 399 }, { pieces: 16, price: 780 }] },
+    { id: 5, name: 'Marble Magic', price: 369, weight: 'Box of 6 pieces (120g)', personality: 'Unpredictable, playful, two-sided', tagline: "Can't choose? Neither could we.", ingredients: 'Marbled white and dark chocolate with a creamy swirl interior', filter: 'Milk & Marble', category: 'Milk & Marble', kind: 'MILK & MARBLE', badge: 'TWO TONES, ONE BITE', desc: 'Artisanal marbled swirl blending pure white and deep dark chocolate with a creamy swirl interior.', notes: 'White chocolate · dark chocolate · marbled swirl', image: '/images/oiai/marble-magic.jpg', tint: '#c4936b', variants: [{ pieces: 3, price: 190 }, { pieces: 6, price: 369 }, { pieces: 12, price: 720 }] },
+    { id: 6, name: 'Dryfruit Delight', price: 379, weight: 'Box of 6 pieces (130g)', personality: 'Rich, wholesome, celebrated and golden', tagline: 'Studded with almonds, pumpkin seeds and cashews.', ingredients: 'Premium white chocolate with roasted almonds, pumpkin seeds and dry fruits', filter: 'Milk & Marble', category: 'Milk & Marble', kind: 'WHITE CHOCOLATE', badge: 'GOLDEN HARVEST', desc: 'Creamy white chocolate packed with roasted almonds, golden cashews, and crunchy pumpkin seeds.', notes: 'White chocolate · roasted dry fruits · pumpkin seeds', image: '/images/oiai/dryfruit-delight.jpg', tint: '#d0a06e', variants: [{ pieces: 3, price: 195 }, { pieces: 6, price: 379 }, { pieces: 12, price: 740 }] },
+    { id: 7, name: 'Our Chocolate Affair', price: 799, weight: 'Assorted Box of 14 pieces (250g)', personality: 'Grand, generous, the ultimate gift', tagline: 'Our complete collection together on one board.', ingredients: 'Assorted handmade collection of all our signature chocolates', filter: 'Plain Dark', category: 'Plain Dark', kind: 'COLLECTION BOX', badge: 'COMPLETE COLLECTION', desc: 'The grand tasting collection featuring every handcrafted chocolate from our tiny kitchen on one presentation board.', notes: 'Assorted praline & truffle collection · 7 creations', image: '/images/oiai/chocolate-affair.jpg', tint: '#4a2114', variants: [{ pieces: 7, price: 420 }, { pieces: 14, price: 799 }, { pieces: 28, price: 1550 }] }
   ];
 
   let PRODUCTS = CANONICAL_ELEMENTS.map(item => ({ ...item }));
@@ -55,25 +55,126 @@ export function initializeOiAI() {
   function getVisibleProducts() {
     return PRODUCTS.filter(product => state.filter === 'All' || (product.filter || product.category) === state.filter);
   }
-  function getCartItemQty(productId) {
-    const item = state.cart.find(row => String(row.id) === String(productId));
-    return item ? item.qty : 0;
+  function getCartItemQty(productId: any, pieces?: number) {
+    const idStr = String(productId);
+    if (pieces !== undefined && pieces !== null) {
+      const item = state.cart.find((row: any) => String(row.id) === idStr && Number(row.pieces || 6) === Number(pieces));
+      return item ? item.qty : 0;
+    }
+    return state.cart
+      .filter((row: any) => String(row.id) === idStr)
+      .reduce((sum: number, row: any) => sum + (row.qty || 0), 0);
   }
-  function renderCardCartHtml(productId, productName) {
-    const qty = getCartItemQty(productId);
+  function renderCardCartHtml(productId: any, productName: string, pieces?: number) {
+    const activePieces = pieces || (selectedVariants[String(productId)]?.pieces) || 6;
+    const qty = getCartItemQty(productId, activePieces);
     if (qty > 0) {
       return `<div class="card-qty-control">
-        <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${productId}" aria-label="Decrease quantity of ${escapeHTML(productName)}">−</button>
+        <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${productId}" data-card-pieces="${activePieces}" aria-label="Decrease quantity of ${escapeHTML(productName)}">−</button>
         <span class="card-qty-count" data-card-qty-val="${productId}" aria-live="polite">${qty}</span>
-        <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${productId}" aria-label="Increase quantity of ${escapeHTML(productName)}">+</button>
+        <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${productId}" data-card-pieces="${activePieces}" aria-label="Increase quantity of ${escapeHTML(productName)}">+</button>
       </div>`;
     }
-    return `<button type="button" class="card-add-btn" data-add-to-cart="${productId}" aria-label="Add ${escapeHTML(productName)} to bag">
+    return `<button type="button" class="card-add-btn" data-add-to-cart="${productId}" data-card-pieces="${activePieces}" aria-label="Add ${escapeHTML(productName)} to bag">
       <span class="card-add-plus">+</span> Add
     </button>`;
   }
+  const selectedVariants: Record<string, { pieces: number; price: number }> = {};
+
+  function getProductVariants(product: any): Array<{ pieces: number; price: number }> {
+    if (product?.variants && Array.isArray(product.variants) && product.variants.length > 0) {
+      return product.variants.map((v: any) => ({
+        pieces: Number(v.pieces) || 6,
+        price: Number(v.price) || Number(product.price) || 0,
+      }));
+    }
+    const basePrice = Number(product?.price) || 349;
+    return [
+      { pieces: 3, price: Math.max(10, Math.round((basePrice * 0.55) / 10) * 10) },
+      { pieces: 6, price: basePrice },
+      { pieces: 12, price: Math.max(20, Math.round((basePrice * 1.9) / 10) * 10) },
+    ];
+  }
+
+  function selectProductVariant(productId: any, pieces: number, price: number) {
+    const idStr = String(productId);
+    selectedVariants[idStr] = { pieces, price };
+    const product = PRODUCTS.find(p => String(p.id) === idStr);
+    if (!product) return;
+
+    const cards = $$(`.product-card[data-product-id="${idStr}"]`);
+    cards.forEach(card => {
+      // 1. Update variant buttons active state
+      const btns = card.querySelectorAll<HTMLButtonElement>('[data-variant-tier]');
+      btns.forEach(b => {
+        const pCount = Number(b.dataset.variantPieces);
+        const isMatch = pCount === pieces;
+        b.classList.toggle('is-selected', isMatch);
+        b.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      });
+
+      // 2. Update top price
+      const topPriceEl = card.querySelector<HTMLElement>(`[data-card-price="${idStr}"]`);
+      if (topPriceEl) {
+        topPriceEl.textContent = money(price);
+      }
+
+      // 3. Update bottom pill text: Box of X pieces
+      const bottomPillEl = card.querySelector<HTMLElement>(`[data-card-pill="${idStr}"]`);
+      if (bottomPillEl) {
+        bottomPillEl.textContent = `${money(price)} · Box of ${pieces} pieces`;
+      }
+
+      // 4. Update WhatsApp order button
+      const waBtn = card.querySelector<HTMLAnchorElement>('.card-wa-btn');
+      if (waBtn) {
+        const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${pieces} pieces of ${product.name} (${money(price)}) from OiAI Chocolates. How can we coordinate?`);
+        waBtn.href = `https://wa.me/916303648554?text=${waText}`;
+      }
+
+      // 5. Update card cart controls for this specific variant
+      const container = card.querySelector('.card-cart-controls');
+      if (container) {
+        container.innerHTML = renderCardCartHtml(product.id, product.name, pieces);
+      }
+    });
+
+    // Also update Quick View modal if open for this product
+    if (state.activeProduct && String(state.activeProduct) === idStr) {
+      const qvPriceEl = $('.qv-price-tag');
+      if (qvPriceEl) qvPriceEl.textContent = money(price);
+      const qvWeightEl = $('.qv-weight-badge');
+      if (qvWeightEl) qvWeightEl.textContent = `Box of ${pieces} pieces`;
+      const qvWaBtn = $('.qv-whatsapp-order-btn') as HTMLAnchorElement | null;
+      if (qvWaBtn) {
+        const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${pieces} pieces of ${product.name} (${money(price)}) from OiAI Chocolates. How can we coordinate delivery in Hyderabad?`);
+        qvWaBtn.href = `https://wa.me/916303648554?text=${waText}`;
+      }
+      const qvWrap = $(`[data-qv-cart-controls="${idStr}"]`);
+      if (qvWrap) {
+        const qty = getCartItemQty(idStr, pieces);
+        if (qty > 0) {
+          qvWrap.innerHTML = `<div class="card-qty-control qv-qty-control">
+            <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${product.id}" data-card-pieces="${pieces}" aria-label="Decrease quantity of ${escapeHTML(product.name)}">−</button>
+            <span class="card-qty-count" data-card-qty-val="${product.id}">${qty} in bag</span>
+            <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${product.id}" data-card-pieces="${pieces}" aria-label="Increase quantity of ${escapeHTML(product.name)}">+</button>
+          </div>`;
+        } else {
+          qvWrap.innerHTML = `<button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${product.id}" data-card-pieces="${pieces}" aria-label="Add ${escapeHTML(product.name)} to bag">
+            <span class="card-add-plus">+</span> Add to Bag
+          </button>`;
+        }
+      }
+    }
+  }
+
   function productCard(product, index) {
-    const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a box of ${product.name} (${money(product.price)}) from OiAI Chocolates. How can we coordinate?`);
+    const variants = getProductVariants(product);
+    const activeVariant = selectedVariants[String(product.id)] || variants.find(v => v.pieces === 6) || variants[0];
+    const activePrice = activeVariant.price;
+    const activePieces = activeVariant.pieces;
+
+    const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${activePieces} pieces of ${product.name} (${money(activePrice)}) from OiAI Chocolates. How can we coordinate?`);
     const totalCountStr = String(PRODUCTS.length).padStart(2, '0');
     const indexStr = String(index + 1).padStart(2, '0');
     return `<div class="product-card hanging-product" data-product-name="${escapeHTML(product.name)}" data-product-id="${product.id}" role="button" tabindex="0" aria-label="View details for ${escapeHTML(product.name)}" style="--hang-angle:${index % 2 ? '1.15deg' : '-1.05deg'};--hang-drop:${[0, 8, 3, 11, 2, 7, 1, 9, 4][index] || 0}px;animation-delay:${Math.min(index, 8) * 45}ms">
@@ -83,14 +184,39 @@ export function initializeOiAI() {
       <span class="product-meta"><span>${escapeHTML(product.kind)}</span><span>SMALL BATCH</span></span>
       <span class="product-title-row">
         <span class="product-title">${escapeHTML(product.name)}</span>
-        <span class="product-card-price">${money(product.price)}</span>
+        <span class="product-card-price" data-card-price="${product.id}">${money(activePrice)}</span>
       </span>
       <span class="product-personality">${escapeHTML(product.personality)}</span>
       <span class="product-tagline">“${escapeHTML(product.tagline)}”</span>
+
+      <!-- PIECE & PRICE VARIANT SELECTOR -->
+      <div class="product-variant-selector">
+        <div class="variant-columns-wrap">
+          ${variants.map(v => {
+            const isSelected = v.pieces === activePieces;
+            return `
+              <button
+                type="button"
+                class="product-variant-btn ${isSelected ? 'is-selected' : ''}"
+                data-variant-tier
+                data-product-id="${product.id}"
+                data-variant-pieces="${v.pieces}"
+                data-variant-price="${v.price}"
+                aria-pressed="${isSelected ? 'true' : 'false'}"
+                aria-label="${v.pieces} pieces for ${money(v.price)}"
+              >
+                <span class="variant-pcs-label">${v.pieces} Pcs</span>
+                <span class="variant-price-pill">${money(v.price)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
       <span class="product-card-bottom">
-        <span class="product-price-pill">${money(product.price)} · ${escapeHTML(product.weight || 'Box of 6')}</span>
+        <span class="product-price-pill" data-card-pill="${product.id}">${money(activePrice)} · Box of ${activePieces} pieces</span>
         <div class="card-cart-controls">
-          ${renderCardCartHtml(product.id, product.name)}
+          ${renderCardCartHtml(product.id, product.name, activePieces)}
         </div>
         <span class="card-action-links">
           <a href="https://wa.me/916303648554?text=${waText}" target="_blank" rel="noopener noreferrer" class="card-wa-btn" onclick="event.stopPropagation()" aria-label="Order ${escapeHTML(product.name)} on WhatsApp">Order 💬</a>
@@ -158,9 +284,10 @@ export function initializeOiAI() {
     return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   function getCartTotals() {
-    return state.cart.reduce((sum, item) => {
+    return state.cart.reduce((sum: number, item: any) => {
       const p = PRODUCTS.find(product => String(product.id) === String(item.id));
-      return sum + (p ? p.price * item.qty : 0);
+      const unitPrice = (item.price !== undefined && item.price !== null) ? Number(item.price) : (p ? p.price : 0);
+      return sum + (unitPrice * item.qty);
     }, 0);
   }
   function updateCardQtyUI(productId) {
@@ -196,36 +323,67 @@ export function initializeOiAI() {
     PRODUCTS.forEach(p => updateCardQtyUI(p.id));
   }
 
-  function updateCartItemQty(id, change) {
-    const idStr = String(id);
-    const product = PRODUCTS.find(p => String(p.id) === idStr);
+  function updateCartItemQty(cartKeyOrId: any, change: number) {
+    const keyStr = String(cartKeyOrId);
+    const item = state.cart.find((row: any) => (row.cartKey === keyStr) || String(row.id) === keyStr);
+    if (!item) return;
+    const product = PRODUCTS.find(p => String(p.id) === String(item.id));
     if (!product) return;
-    let item = state.cart.find(row => String(row.id) === String(product.id));
-    if (!item && change > 0) {
-      item = { id: product.id, qty: change };
-      state.cart.push(item);
-      showToast(`${product.name} is in your bag ♥`);
-    } else if (item) {
-      item.qty += change;
-      if (item.qty <= 0) {
-        state.cart = state.cart.filter(row => String(row.id) !== String(product.id));
-      } else if (item.qty > 99) {
-        item.qty = 99;
-      }
-      if (change > 0 && item.qty > 0) {
-        showToast(`${item.qty} × ${product.name} in bag ♥`);
-      }
+
+    item.qty += change;
+    if (item.qty <= 0) {
+      state.cart = state.cart.filter((row: any) => (row.cartKey || String(row.id)) !== keyStr);
+    } else if (item.qty > 99) {
+      item.qty = 99;
+    }
+    if (change > 0 && item.qty > 0) {
+      showToast(`${item.qty} × ${product.name} (${item.pieces || 6} Pcs) in bag ♥`);
     }
     renderCart();
   }
 
-  function addToCart(id) {
-    updateCartItemQty(id, 1);
+  function addToCart(id: any) {
+    const idStr = String(id);
+    const product = PRODUCTS.find(p => String(p.id) === idStr);
+    if (!product) return;
+
+    const variants = getProductVariants(product);
+    const curVariant = selectedVariants[idStr] || variants.find(v => v.pieces === 6) || variants[0];
+    const pieces = curVariant.pieces;
+    const price = curVariant.price;
+    const cartKey = `${idStr}_${pieces}`;
+
+    let item = state.cart.find((row: any) => row.cartKey === cartKey || (String(row.id) === idStr && Number(row.pieces || 6) === pieces));
+    if (!item) {
+      item = { id: product.id, cartKey, pieces, price, qty: 1 };
+      state.cart.push(item);
+      showToast(`${product.name} (${pieces} Pcs) in your bag ♥`);
+    } else {
+      item.qty += 1;
+      item.price = price;
+      item.pieces = pieces;
+      item.cartKey = cartKey;
+      showToast(`${item.qty} × ${product.name} (${pieces} Pcs) in bag ♥`);
+    }
+    renderCart();
   }
 
   function renderCart() {
-    const items = state.cart.map(item => ({ ...item, product: PRODUCTS.find(p => String(p.id) === String(item.id)) })).filter(item => item.product);
-    const quantity = items.reduce((sum, item) => sum + item.qty, 0);
+    const items = state.cart.map((item: any) => {
+      const product = PRODUCTS.find(p => String(p.id) === String(item.id));
+      const unitPrice = (item.price !== undefined && item.price !== null) ? Number(item.price) : (product ? product.price : 0);
+      const pieces = item.pieces || 6;
+      const cartKey = item.cartKey || `${item.id}_${pieces}`;
+      return {
+        ...item,
+        cartKey,
+        unitPrice,
+        pieces,
+        product,
+      };
+    }).filter((item: any) => item.product);
+
+    const quantity = items.reduce((sum: number, item: any) => sum + item.qty, 0);
     const subtotal = getCartTotals();
     const cartCount = $('#cart-count');
     if (cartCount) cartCount.textContent = quantity;
@@ -235,10 +393,10 @@ export function initializeOiAI() {
     if (cartSubtotal) cartSubtotal.textContent = money(subtotal);
     const cartItems = $('#cart-items');
     if (cartItems) {
-      cartItems.innerHTML = items.map(({ id, qty, product }) => `<article class="cart-item">
+      cartItems.innerHTML = items.map(({ id, cartKey, qty, unitPrice, pieces, product }) => `<article class="cart-item">
         <img src="${product.image}" alt="${product.name}" onerror="this.onerror=null;this.src='${fallbackPhoto}'" />
-        <div class="cart-item-info"><span class="cart-item-meta">${product.kind} · ${product.weight}</span><h3>${product.name}</h3><span class="cart-item-price">${money(product.price * qty)}</span>
-          <div class="cart-item-controls"><div class="qty-control"><button type="button" data-qty="${id}" data-change="-1" aria-label="Reduce ${product.name} quantity">−</button><span>${qty}</span><button type="button" data-qty="${id}" data-change="1" aria-label="Increase ${product.name} quantity">+</button></div><button class="remove-item" type="button" data-remove="${id}">Remove</button></div>
+        <div class="cart-item-info"><span class="cart-item-meta">${product.kind} · Box of ${pieces} pieces</span><h3>${product.name}</h3><span class="cart-item-price">${money(unitPrice * qty)}</span>
+          <div class="cart-item-controls"><div class="qty-control"><button type="button" data-qty="${cartKey}" data-change="-1" aria-label="Reduce ${product.name} quantity">−</button><span>${qty}</span><button type="button" data-qty="${cartKey}" data-change="1" aria-label="Increase ${product.name} quantity">+</button></div><button class="remove-item" type="button" data-remove="${cartKey}">Remove</button></div>
         </div>
       </article>`).join('');
     }
@@ -581,126 +739,11 @@ export function initializeOiAI() {
                 </svg>
                 <span>Order on WhatsApp</span><b>↗</b>
               </a>
-              <button type="button" class="qv-open-feedback-mobile-btn button button-paper" id="qv-mobile-open-fb">
-                <span>Leave a Taste Note ♥</span><b>↗</b>
-              </button>
             </div>
           </div>
-        </div>
-
-        <!-- RIGHT COLUMN: Embedded Taste Note & Feedback Form (Desktop) -->
-        <div class="qv-feedback-pane">
-          <div class="qv-fb-header">
-            <span class="qv-fb-kicker">A LITTLE NOTE MEANS A LOT</span>
-            <h3>Tasted <em>${escapeHTML(p.name)}</em>?</h3>
-            <p>Tell us what you noticed—the first bite, the crunch, the cocoa finish. Your honest note helps our tiny kitchen make every batch sweeter.</p>
-          </div>
-
-          <form class="qv-embedded-fb-form" id="qv-embedded-fb-form">
-            <div class="qv-fb-rating-block">
-              <label class="qv-fb-label">HOW WAS THAT FIRST BITE?</label>
-              <div class="qv-star-selector">
-                <input type="radio" name="qv_rating" id="qv-star-5" value="5" checked />
-                <label for="qv-star-5">★★★★★<span>Again!</span></label>
-                <input type="radio" name="qv_rating" id="qv-star-4" value="4" />
-                <label for="qv-star-4">★★★★<span>Loved it</span></label>
-                <input type="radio" name="qv_rating" id="qv-star-3" value="3" />
-                <label for="qv-star-3">★★★<span>Good</span></label>
-                <input type="radio" name="qv_rating" id="qv-star-2" value="2" />
-                <label for="qv-star-2">★★<span>Improve</span></label>
-                <input type="radio" name="qv_rating" id="qv-star-1" value="1" />
-                <label for="qv-star-1">★<span>Not me</span></label>
-              </div>
-            </div>
-
-            <div class="qv-fb-row">
-              <div class="qv-fb-field">
-                <label class="qv-fb-label" for="qv-fb-name">YOUR NAME *</label>
-                <input type="text" id="qv-fb-name" required placeholder="What should we call you?" />
-              </div>
-              <div class="qv-fb-field">
-                <label class="qv-fb-label" for="qv-fb-email">YOUR EMAIL</label>
-                <input type="email" id="qv-fb-email" placeholder="Where can thank-you find you?" />
-              </div>
-            </div>
-
-            <div class="qv-fb-field">
-              <label class="qv-fb-label" for="qv-fb-note">YOUR TASTE NOTE *</label>
-              <textarea id="qv-fb-note" rows="3" required placeholder="Tell us what made you smile (or what could be sweeter)..."></textarea>
-            </div>
-
-            <button type="submit" class="qv-fb-submit button button-ink" id="qv-fb-submit-btn">
-              <span>Send Taste Note ♥</span><b>↗</b>
-            </button>
-            <div class="qv-fb-success" id="qv-fb-success" hidden>
-              <h4>Thank you, sweet friend! ♥</h4>
-              <p>Your honest note is on its way to Laxmi’s kitchen notebook. Every batch gets better because of you.</p>
-            </div>
-          </form>
         </div>
       </div>
     `;
-
-    // Wire mobile feedback trigger button
-    const mobileFbBtn = $('#qv-mobile-open-fb');
-    if (mobileFbBtn) {
-      mobileFbBtn.addEventListener('click', () => {
-        closeQuickView();
-        openFeedback(p.name, p.name, String(p.id));
-      });
-    }
-
-    // Wire embedded feedback form submission
-    const form = $('#qv-embedded-fb-form');
-    if (form) {
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const submitBtn = $('#qv-fb-submit-btn') as HTMLButtonElement;
-        const nameInput = $('#qv-fb-name') as HTMLInputElement;
-        const emailInput = $('#qv-fb-email') as HTMLInputElement;
-        const noteInput = $('#qv-fb-note') as HTMLTextAreaElement;
-        const ratingInput = document.querySelector('input[name="qv_rating"]:checked') as HTMLInputElement;
-
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerHTML = '<span>Saving your note...</span>';
-        }
-
-        try {
-          const res = await fetch('/api/feedback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name: (nameInput?.value || '').trim() || 'A sweet friend',
-              email: (emailInput?.value || '').trim() || '',
-              rating: ratingInput ? Number(ratingInput.value) : 5,
-              chocolate_name: p.name,
-              message: (noteInput?.value || '').trim(),
-              tags: ['Taste Note']
-            })
-          });
-
-          if (res.ok) {
-            form.querySelectorAll('.qv-fb-field, .qv-fb-rating-block, #qv-fb-submit-btn, .qv-fb-row').forEach(el => (el as HTMLElement).style.display = 'none');
-            const successEl = $('#qv-fb-success');
-            if (successEl) successEl.hidden = false;
-            showToast('♥ Taste note saved to kitchen notebook!');
-          } else {
-            showToast('Could not save note right now. Please try again.');
-            if (submitBtn) {
-              submitBtn.disabled = false;
-              submitBtn.innerHTML = '<span>Send Taste Note ♥</span><b>↗</b>';
-            }
-          }
-        } catch (_) {
-          showToast('Could not save note right now. Please try again.');
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = '<span>Send Taste Note ♥</span><b>↗</b>';
-          }
-        }
-      });
-    }
   }
 
   function closeQuickView() {
@@ -1180,6 +1223,15 @@ export function initializeOiAI() {
     $('#shop').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   $('#product-grid').addEventListener('click', event => {
+    const variantBtn = event.target.closest('[data-variant-tier]');
+    if (variantBtn) {
+      event.stopPropagation();
+      const prodId = variantBtn.dataset.productId || '';
+      const pieces = Number(variantBtn.dataset.variantPieces);
+      const price = Number(variantBtn.dataset.variantPrice);
+      selectProductVariant(prodId, pieces, price);
+      return;
+    }
     const addBtn = event.target.closest('[data-add-to-cart]');
     if (addBtn) {
       event.stopPropagation();
@@ -1191,11 +1243,13 @@ export function initializeOiAI() {
     if (qtyBtn) {
       event.stopPropagation();
       const prodId = qtyBtn.dataset.productId || '';
+      const pieces = Number(qtyBtn.dataset.cardPieces) || (selectedVariants[prodId]?.pieces) || 6;
       const change = Number(qtyBtn.dataset.cardQtyChange);
-      updateCartItemQty(prodId, change);
+      const cartKey = `${prodId}_${pieces}`;
+      updateCartItemQty(cartKey, change);
       return;
     }
-    if (event.target.closest('.card-wa-btn') || event.target.closest('.card-cart-controls')) return;
+    if (event.target.closest('.card-wa-btn') || event.target.closest('.card-cart-controls') || event.target.closest('.product-variant-selector')) return;
     const card = event.target.closest('.product-card[data-product-id]');
     if (card) {
       const prodId = card.dataset.productId || '';
@@ -1214,8 +1268,10 @@ export function initializeOiAI() {
     if (qtyBtn) {
       event.stopPropagation();
       const prodId = qtyBtn.dataset.productId || '';
+      const pieces = Number(qtyBtn.dataset.cardPieces) || (selectedVariants[prodId]?.pieces) || 6;
       const change = Number(qtyBtn.dataset.cardQtyChange);
-      updateCartItemQty(prodId, change);
+      const cartKey = `${prodId}_${pieces}`;
+      updateCartItemQty(cartKey, change);
       return;
     }
     const feedback = event.target.closest('[data-feedback-open]');
@@ -1230,7 +1286,8 @@ export function initializeOiAI() {
       updateCartItemQty(id, change);
     }
     if (remove) {
-      state.cart = state.cart.filter(row => String(row.id) !== String(remove.dataset.remove));
+      const key = String(remove.dataset.remove || '');
+      state.cart = state.cart.filter((row: any) => (row.cartKey || String(row.id)) !== key && String(row.id) !== key);
       renderCart();
     }
   });
@@ -1274,7 +1331,12 @@ export function initializeOiAI() {
   }));
   $('#checkout-button').addEventListener('click', () => {
     if (!state.cart.length) return;
-    const items = state.cart.map(item => ({ ...item, product: PRODUCTS.find(p => String(p.id) === String(item.id)) })).filter(item => item.product);
+    const items = state.cart.map((item: any) => {
+      const product = PRODUCTS.find(p => String(p.id) === String(item.id));
+      const unitPrice = (item.price !== undefined && item.price !== null) ? Number(item.price) : (product ? product.price : 0);
+      const pieces = item.pieces || 6;
+      return { ...item, unitPrice, pieces, product };
+    }).filter((item: any) => item.product);
     if (!items.length) return;
     const subtotal = getCartTotals();
     const remaining = Math.max(0, freeDeliveryAt - subtotal);
@@ -1319,7 +1381,7 @@ export function initializeOiAI() {
     } catch {}
 
     const total = Math.max(0, subtotal - discount);
-    const orderLines = items.map(it => `• ${it.qty}x ${it.product.name} (${money(it.product.price * it.qty)})`).join('\n');
+    const orderLines = items.map(it => `• ${it.qty}x ${it.product.name} (Box of ${it.pieces} pieces) - ${money(it.unitPrice * it.qty)}`).join('\n');
     const message = `Hi Laxmi! I'd love to place an order from OiAI Chocolates:${customerInfo}\n\n${orderLines}\n\nSubtotal: ${money(subtotal)}${voucherText}\nDelivery: ${deliveryText}\nTotal: ${money(total)}\n\nPlease let me know how to coordinate payment and delivery in Hyderabad!`;
 
     const waUrl = `https://wa.me/916303648554?text=${encodeURIComponent(message)}`;
@@ -1580,7 +1642,8 @@ export function initializeOiAI() {
               description: p.description || fb.description || fb.desc || '',
               notes: p.notes || fb.notes || '',
               image: (p.image && p.image.startsWith('/')) ? p.image : (fb.image || fallbackPhoto),
-              tint: fb.tint || '#a56842'
+              tint: fb.tint || '#a56842',
+              variants: (Array.isArray(p.variants) && p.variants.length > 0) ? p.variants : (fb.variants || []),
             };
           });
           renderProducts();

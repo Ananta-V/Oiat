@@ -6,6 +6,10 @@ export const runtime = "nodejs";
 const clean = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
+export async function GET() {
+  return NextResponse.json({ ok: true });
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();

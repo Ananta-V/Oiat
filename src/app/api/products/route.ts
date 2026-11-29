@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
+import { getSupabaseAdmin, parseProductVariants } from "@/lib/supabase";
 import { FALLBACK_PRODUCTS } from "@/data/fallback-products";
 
 export const runtime = "nodejs";
@@ -14,7 +14,13 @@ export async function GET() {
       .order("id", { ascending: true });
 
     if (error || !data || data.length === 0) {
-      return NextResponse.json({ products: FALLBACK_PRODUCTS, source: "default" });
+      return NextResponse.json({
+        products: FALLBACK_PRODUCTS.map((p) => ({
+          ...p,
+          variants: parseProductVariants(p),
+        })),
+        source: "default",
+      });
     }
 
     // Filter out internal rows
@@ -30,9 +36,15 @@ export async function GET() {
 
     const mergedProducts = cleanSupabase.map((sp: any) => {
       const fb = fallbackMap.get(String(sp.id)) || fallbackSlugMap.get(sp.slug);
-      if (!fb) return sp;
+      if (!fb) {
+        return {
+          ...sp,
+          weight: (sp.weight || "").split("~")[0].trim() || "Box of 6 pieces",
+          variants: parseProductVariants(sp),
+        };
+      }
       seenFallbackIds.add(String(fb.id));
-      return {
+      const combined = {
         ...fb, // Start with verified element defaults
         ...sp, // Apply Supabase updates (such as admin edits)
         // Ensure core media, descriptions and categories from local elements take priority if Supabase is stale or missing
@@ -44,20 +56,33 @@ export async function GET() {
         tagline: sp.tagline || fb.tagline,
         badge: sp.badge || fb.badge,
         category: sp.category || fb.category,
-        weight: sp.weight || fb.weight,
+        weight: (sp.weight || fb.weight || "Box of 6 pieces").split("~")[0].trim(),
         price: Number(sp.price) || fb.price,
+      };
+      return {
+        ...combined,
+        variants: parseProductVariants(sp.weight && sp.weight.includes("~") ? sp : fb),
       };
     });
 
     // Ensure all canonical fallback chocolates are present even if missing in Supabase
     FALLBACK_PRODUCTS.forEach((fb) => {
       if (!seenFallbackIds.has(String(fb.id))) {
-        mergedProducts.push(fb);
+        mergedProducts.push({
+          ...fb,
+          variants: parseProductVariants(fb),
+        });
       }
     });
 
     return NextResponse.json({ products: mergedProducts, source: "merged" });
   } catch {
-    return NextResponse.json({ products: FALLBACK_PRODUCTS, source: "fallback" });
+    return NextResponse.json({
+      products: FALLBACK_PRODUCTS.map((p) => ({
+        ...p,
+        variants: parseProductVariants(p),
+      })),
+      source: "fallback",
+    });
   }
 }
