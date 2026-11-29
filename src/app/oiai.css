@@ -5431,3 +5431,109 @@ body.intro-active { overflow:hidden !important; }
   line-height: 1 !important;
 }
 
+/* ============================================================
+   OiAI Impeccable Performance & Visual Polish
+   - Uniform Product Card Dimensions Across All Category Filters
+   - Permanent Suppression of Chocolate Drip Blobs & Stray Liquid Layers
+   - Quick View Variant Selector Polish
+============================================================ */
+
+.product-rope-row {
+  --row-cols: 3;
+  display: grid !important;
+  grid-template-columns: repeat(var(--row-cols, 3), minmax(0, 1fr)) !important;
+  gap: clamp(16px, 2.2vw, 30px) !important;
+  justify-content: flex-start !important;
+}
+
+@media (max-width: 1100px) {
+  .product-rope-row {
+    --row-cols: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .product-rope-row {
+    --row-cols: 1;
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 36px 6px 20px !important;
+  }
+}
+
+.product-card.hanging-product {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Eliminate stray chocolate blobs, spills, liquid waves and tails permanently */
+.button-liquid-shell,
+.button-liquid-wave,
+.button-liquid-tail,
+.button-liquid-drop,
+.liquid-splash,
+.liquid-drop,
+.hero-chocolate-drip,
+.hero-chocolate-melt,
+.chocolate-flow {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  animation: none !important;
+}
+
+/* Quick View Variant Selector Styling */
+.qv-variant-selector {
+  margin: 10px 0 14px !important;
+  padding: 0 !important;
+}
+
+.qv-variant-selector .variant-columns-wrap {
+  display: flex !important;
+  justify-content: space-around !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.qv-variant-selector .variant-columns-wrap::after {
+  top: 23px !important;
+}
+
+/* ── Permanently Suppress Overflowing Chocolate Blob Pseudo-elements ── */
+.button-ink::before,
+.button-ink::after,
+.button::before,
+.button::after,
+.button-paper::before,
+.button-paper::after,
+.qv-action-buttons .button::before,
+.qv-action-buttons .button::after,
+.qv-whatsapp-order-btn::before,
+.qv-whatsapp-order-btn::after,
+.qv-add-btn::before,
+.qv-add-btn::after,
+.feedback-submit::before,
+.feedback-submit::after,
+.card-add-btn::before,
+.card-add-btn::after {
+  content: none !important;
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.button,
+.button-ink,
+.button-paper,
+.qv-whatsapp-order-btn,
+.qv-add-btn,
+.qv-action-buttons,
+.feedback-submit,
+.card-add-btn {
+  overflow: hidden !important;
+}
+
+
+

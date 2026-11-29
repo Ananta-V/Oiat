@@ -141,6 +141,13 @@ export function initializeOiAI() {
 
     // Also update Quick View modal if open for this product
     if (state.activeProduct && String(state.activeProduct) === idStr) {
+      const qvBtns = $$('#quick-view-modal [data-variant-tier]');
+      qvBtns.forEach(b => {
+        const pCount = Number(b.dataset.variantPieces);
+        const isMatch = pCount === pieces;
+        b.classList.toggle('is-selected', isMatch);
+        b.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      });
       const qvPriceEl = $('.qv-price-tag');
       if (qvPriceEl) qvPriceEl.textContent = money(price);
       const qvWeightEl = $('.qv-weight-badge');
@@ -266,7 +273,7 @@ export function initializeOiAI() {
     const rows = [];
     for (let i = 0; i < products.length; i += columns) {
       const row = products.slice(i, i + columns);
-      rows.push(`<div class="product-rope-row" style="--row-cols:${row.length}">${row.map((product, j) => productCard(product, i + j)).join('')}</div>`);
+      rows.push(`<div class="product-rope-row" style="--row-cols:${columns}">${row.map((product, j) => productCard(product, i + j)).join('')}</div>`);
     }
     $('#product-grid').innerHTML = rows.join('');
     const showingCount = $('#showing-count');
@@ -304,15 +311,16 @@ export function initializeOiAI() {
 
     const qvWrap = $(`[data-qv-cart-controls="${idStr}"]`);
     if (qvWrap) {
-      const qty = getCartItemQty(idStr);
+      const activePieces = selectedVariants[idStr]?.pieces || 6;
+      const qty = getCartItemQty(idStr, activePieces);
       if (qty > 0) {
         qvWrap.innerHTML = `<div class="card-qty-control qv-qty-control">
-          <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${product.id}" aria-label="Decrease quantity of ${escapeHTML(product.name)}">−</button>
+          <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${product.id}" data-card-pieces="${activePieces}" aria-label="Decrease quantity of ${escapeHTML(product.name)}">−</button>
           <span class="card-qty-count" data-card-qty-val="${product.id}">${qty} in bag</span>
-          <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${product.id}" aria-label="Increase quantity of ${escapeHTML(product.name)}">+</button>
+          <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${product.id}" data-card-pieces="${activePieces}" aria-label="Increase quantity of ${escapeHTML(product.name)}">+</button>
         </div>`;
       } else {
-        qvWrap.innerHTML = `<button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${product.id}" aria-label="Add ${escapeHTML(product.name)} to bag">
+        qvWrap.innerHTML = `<button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${product.id}" data-card-pieces="${activePieces}" aria-label="Add ${escapeHTML(product.name)} to bag">
           <span class="card-add-plus">+</span> Add to Bag
         </button>`;
       }
@@ -692,12 +700,16 @@ export function initializeOiAI() {
 
   function renderProductDetail(p: any) {
     const whatsappNum = "916303648554";
-    const waText = encodeURIComponent("Hi Laxmi! I'd love to order a box of " + p.name + " (" + money(p.price) + ") from OiAI Chocolates. How can we coordinate delivery in Hyderabad?");
+    const variants = getProductVariants(p);
+    const activeVariant = selectedVariants[String(p.id)] || variants.find(v => v.pieces === 6) || variants[0];
+    const activePieces = activeVariant.pieces;
+    const activePrice = activeVariant.price;
+    const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${activePieces} pieces of ${p.name} (${money(activePrice)}) from OiAI Chocolates. How can we coordinate delivery in Hyderabad?`);
     const waUrl = "https://wa.me/" + whatsappNum + "?text=" + waText;
 
     $('#quick-view-content').innerHTML = `
       <div class="qv-detail-split-container">
-        <!-- LEFT COLUMN: Chocolate Details & WhatsApp Order -->
+        <!-- Chocolate Details & WhatsApp Order -->
         <div class="qv-product-pane">
           <div class="qv-photo-card">
             <img class="qv-main-image" src="${p.image}" alt="${escapeHTML(p.name)}" onerror="this.onerror=null;this.src='${fallbackPhoto}'" />
@@ -707,9 +719,34 @@ export function initializeOiAI() {
             <div class="qv-eyebrow-tag">${escapeHTML(p.badge || 'HANDMADE BATCH')}</div>
             <h2 class="qv-detail-title">${escapeHTML(p.name)}</h2>
             <div class="qv-price-weight-row">
-              <span class="qv-price-tag">${money(p.price)}</span>
-              <span class="qv-weight-badge">${escapeHTML(p.weight || 'Box of 6 pieces')}</span>
+              <span class="qv-price-tag">${money(activePrice)}</span>
+              <span class="qv-weight-badge">Box of ${activePieces} pieces</span>
             </div>
+
+            <!-- Piece & Price Variant Selector inside Quick View Modal -->
+            <div class="product-variant-selector qv-variant-selector">
+              <div class="variant-columns-wrap">
+                ${variants.map(v => {
+                  const isSelected = v.pieces === activePieces;
+                  return `
+                    <button
+                      type="button"
+                      class="product-variant-btn ${isSelected ? 'is-selected' : ''}"
+                      data-variant-tier
+                      data-product-id="${p.id}"
+                      data-variant-pieces="${v.pieces}"
+                      data-variant-price="${v.price}"
+                      aria-pressed="${isSelected ? 'true' : 'false'}"
+                      aria-label="${v.pieces} pieces for ${money(v.price)}"
+                    >
+                      <span class="variant-pcs-label">${v.pieces} Pcs</span>
+                      <span class="variant-price-pill">${money(v.price)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
             ${p.tagline ? `<p class="qv-quote">&ldquo;${escapeHTML(p.tagline)}&rdquo;</p>` : ''}
             <p class="qv-desc-text">${escapeHTML(p.desc || p.description || '')}</p>
             
@@ -721,14 +758,14 @@ export function initializeOiAI() {
 
             <div class="qv-action-buttons">
               <div class="qv-cart-control-wrap" data-qv-cart-controls="${p.id}">
-                ${getCartItemQty(p.id) > 0 ? `
+                ${getCartItemQty(p.id, activePieces) > 0 ? `
                   <div class="card-qty-control qv-qty-control">
-                    <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${p.id}" aria-label="Decrease quantity of ${escapeHTML(p.name)}">−</button>
-                    <span class="card-qty-count" data-card-qty-val="${p.id}">${getCartItemQty(p.id)} in bag</span>
-                    <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${p.id}" aria-label="Increase quantity of ${escapeHTML(p.name)}">+</button>
+                    <button type="button" class="card-qty-btn card-qty-minus" data-card-qty-change="-1" data-product-id="${p.id}" data-card-pieces="${activePieces}" aria-label="Decrease quantity of ${escapeHTML(p.name)}">−</button>
+                    <span class="card-qty-count" data-card-qty-val="${p.id}">${getCartItemQty(p.id, activePieces)} in bag</span>
+                    <button type="button" class="card-qty-btn card-qty-plus" data-card-qty-change="1" data-product-id="${p.id}" data-card-pieces="${activePieces}" aria-label="Increase quantity of ${escapeHTML(p.name)}">+</button>
                   </div>
                 ` : `
-                  <button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${p.id}" aria-label="Add ${escapeHTML(p.name)} to bag">
+                  <button type="button" class="card-add-btn qv-add-btn button button-ink" data-add-to-cart="${p.id}" data-card-pieces="${activePieces}" aria-label="Add ${escapeHTML(p.name)} to bag">
                     <span class="card-add-plus">+</span> Add to Bag
                   </button>
                 `}
@@ -1257,6 +1294,15 @@ export function initializeOiAI() {
     }
   });
   $('#quick-view-content').addEventListener('click', event => {
+    const variantBtn = event.target.closest<HTMLButtonElement>('[data-variant-tier]');
+    if (variantBtn) {
+      event.stopPropagation();
+      const prodId = variantBtn.dataset.productId || '';
+      const pieces = Number(variantBtn.dataset.variantPieces);
+      const price = Number(variantBtn.dataset.variantPrice);
+      selectProductVariant(prodId, pieces, price);
+      return;
+    }
     const addBtn = event.target.closest('[data-add-to-cart]');
     if (addBtn) {
       event.stopPropagation();
@@ -1472,7 +1518,13 @@ export function initializeOiAI() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       particles = Array.from({ length: Math.min(28, Math.floor(width / 38)) }, () => ({ x: Math.random() * width, y: Math.random() * height, r: Math.random() * 1.4 + .35, s: Math.random() * .22 + .07, a: Math.random() * .18 + .04, phase: Math.random() * Math.PI * 2 }));
     }
+    let isTabVisible = true;
+    document.addEventListener('visibilitychange', () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) requestAnimationFrame(frame);
+    });
     function frame(t) {
+      if (!isTabVisible) return;
       ctx.clearRect(0, 0, width, height);
       particles.forEach(p => { p.y -= p.s; p.x += Math.sin(t * .0003 + p.phase) * .1; if (p.y < -4) { p.y = height + 4; p.x = Math.random() * width; } ctx.beginPath(); ctx.fillStyle = `rgba(112,57,27,${p.a})`; ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
       requestAnimationFrame(frame);
@@ -1480,136 +1532,14 @@ export function initializeOiAI() {
     resize(); window.addEventListener('resize', resize, { passive: true }); requestAnimationFrame(frame);
   })();
 
-
-  // One continuous SVG sheet: irregular, rounded drops stretch at different rates under gravity.
+  // Continuous SVG sheet animation disabled for silky smooth 60fps performance and zero jitter
   (function animateChocolateSheet() {
-    const surface = document.getElementById('melt-path');
-    const edge = document.getElementById('melt-edge-path');
-    if (!surface || !edge) return;
-
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Positions, widths and depths are deliberately uneven; the SVG viewBox has room for the longest drop.
-    const drips = [
-      { x: 79, w: 49, len: 92, p: .3 },
-      { x: 236, w: 26, len: 44, p: 2.1 },
-      { x: 411, w: 73, len: 145, p: 4.7 },
-      { x: 624, w: 34, len: 60, p: 1.3 },
-      { x: 806, w: 96, len: 189, p: 5.5 },
-      { x: 1034, w: 41, len: 82, p: 3.2 },
-      { x: 1199, w: 68, len: 132, p: .8 },
-      { x: 1401, w: 78, len: 174, p: 4.0 }
-    ];
-    const base = (x, phase) => 77
-      + Math.sin(x * .0045 + phase) * 7.2
-      + Math.sin(x * .0127 - phase * 2) * 4.3
-      + Math.sin(x * .025 + phase * 3) * 1.7;
-
-    function draw(phase) {
-      const startY = base(0, phase);
-      let boundary = `M0 ${startY.toFixed(2)}`;
-      let cursor = 0;
-
-      for (const drip of drips) {
-        const center = drip.x + Math.sin(phase + drip.p) * 2.8;
-        const width = drip.w * (1 + Math.sin(phase * 2 + drip.p) * .018);
-        const left = center - width * (.43 + .035 * Math.sin(drip.p));
-        const right = center + width * (.51 + .045 * Math.cos(drip.p));
-        const yL = base(left, phase);
-        const yR = base(right, phase);
-        const length = drip.len + (reduceMotion ? 0 : Math.sin(phase + drip.p) * 10 + Math.sin(phase * 2 + drip.p * 1.4) * 4.5);
-        const gap = Math.max(3, left - cursor);
-
-        // Ease into each drip from a living, slightly wobbly sheet edge.
-        boundary += ` C${(cursor + gap * .36).toFixed(2)} ${(base(cursor, phase) + 2.5).toFixed(2)}, ${(left - gap * .13).toFixed(2)} ${(yL - 5.2).toFixed(2)}, ${left.toFixed(2)} ${yL.toFixed(2)}`;
-        // Left shoulder narrows into a long, rounded tongue.
-        boundary += ` C${(left + width * .025).toFixed(2)} ${(yL + length * .24).toFixed(2)}, ${(center - width * .48).toFixed(2)} ${(yL + length * .74).toFixed(2)}, ${(center - width * .12).toFixed(2)} ${(yL + length * .92).toFixed(2)}`;
-        // A bulb-like tip keeps the bottom soft instead of pointed or cut off.
-        boundary += ` C${(center - width * .015).toFixed(2)} ${(yL + length * 1.12).toFixed(2)}, ${(center + width * .31).toFixed(2)} ${(yL + length * 1.08).toFixed(2)}, ${(center + width * .34).toFixed(2)} ${(yL + length * .81).toFixed(2)}`;
-        // Uneven right shoulder returns to the flowing edge.
-        boundary += ` C${(center + width * .39).toFixed(2)} ${(yL + length * .50).toFixed(2)}, ${(right - 1.5).toFixed(2)} ${(yR + 4.5).toFixed(2)}, ${right.toFixed(2)} ${yR.toFixed(2)}`;
-        cursor = right;
-      }
-
-      const tail = 1440 - cursor;
-      boundary += ` C${(cursor + tail * .30).toFixed(2)} ${(base(cursor, phase) + 4).toFixed(2)}, ${(1440 - tail * .18).toFixed(2)} ${(base(1440, phase) + 3).toFixed(2)}, 1440 ${base(1440, phase).toFixed(2)}`;
-      const fillPath = `M0 0 L0 ${startY.toFixed(2)} ${boundary.slice(boundary.indexOf(' C'))} L1440 0 Z`;
-      surface.setAttribute('d', fillPath);
-      edge.setAttribute('d', boundary);
-    }
-
-    draw(0);
-    if (reduceMotion) return;
-    let currentPhase = 0;
-    let nativeFrameId = 0;
-    let gsapStarted = false;
-    const startGsapMotion = () => {
-      if (!window.gsap || typeof window.gsap.timeline !== 'function' || gsapStarted) return;
-      gsapStarted = true;
-      if (nativeFrameId) cancelAnimationFrame(nativeFrameId);
-      const motion = { phase: currentPhase };
-      gsap.timeline({ repeat: -1, defaults: { ease: 'none' } })
-        .to(motion, { phase: currentPhase + Math.PI * 2, duration: 18, onUpdate: () => { currentPhase = motion.phase; draw(motion.phase); } });
-    };
-    if (window.gsap && typeof window.gsap.timeline === 'function') {
-      startGsapMotion();
-    } else {
-      const frame = time => {
-        if (gsapStarted) return;
-        currentPhase = time * .00034;
-        draw(currentPhase);
-        nativeFrameId = requestAnimationFrame(frame);
-      };
-      nativeFrameId = requestAnimationFrame(frame);
-      window.addEventListener('oiai-gsap-loaded', startGsapMotion, { once: true });
-    }
+    // Disabled: melt-path is hidden; eliminating continuous RAF loop eliminates frame glitches
   })();
 
-  // Buttons get one connected wave of chocolate with a stretched tail, never a shower of separate pebbles.
+  // Liquid button motion disabled to eliminate stray chocolate blobs and heavy SVG filter calculations
   (function addLiquidButtonMotion() {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) return;
-    document.addEventListener('click', event => {
-      const target = event.target.closest('.button, .button-ink, .button-paper, .text-arrow, .nav-link, .filter-chip, .round-action, #copy-coupon');
-      if (!target || target.disabled || target.classList.contains('mobile-close')) return;
-      if (target.querySelector('.button-liquid-shell')) return;
-      target.childNodes.forEach(node => {
-        if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
-          const label = document.createElement('span');
-          label.className = 'button-label-layer';
-          label.textContent = node.textContent;
-          node.replaceWith(label);
-        }
-      });
-      const shell = document.createElement('span');
-      shell.className = 'button-liquid-shell';
-      shell.setAttribute('aria-hidden', 'true');
-      const wave = document.createElement('span'); wave.className = 'button-liquid-wave';
-      const drop = document.createElement('span'); drop.className = 'button-liquid-drop';
-      drop.style.setProperty('--drop-x', `${48 + Math.random() * 44}%`);
-      shell.append(wave, drop);
-      target.prepend(shell);
-      // Three connected, stretched drips run over the lower edge like thick melted chocolate.
-      const tails = [];
-      const positions = [14 + Math.random() * 12, 45 + Math.random() * 10, 76 + Math.random() * 11];
-      positions.forEach((pos, index) => {
-        const tail = document.createElement('span');
-        tail.className = 'button-liquid-tail';
-        tail.setAttribute('aria-hidden', 'true');
-        tail.style.setProperty('--tail-x', `${pos}%`);
-        tail.style.setProperty('--tail-top', `${68 + Math.random() * 19}%`);
-        tail.style.setProperty('--tail-width', `${8 + Math.random() * 7}px`);
-        tail.style.setProperty('--tail-height', `${17 + Math.random() * 21}px`);
-        tail.style.animationDelay = `${index * 45}ms`;
-        target.append(tail);
-        tails.push(tail);
-      });
-      requestAnimationFrame(() => {
-        shell.classList.add('is-flowing');
-        tails.forEach(tail => tail.classList.add('is-running'));
-      });
-      const cleanup = () => { if (shell.isConnected) shell.remove(); tails.forEach(tail => tail.remove()); };
-      window.setTimeout(cleanup, 1250);
-    }, { passive: true });
+    // Disabled: buttons remain clean, performant, and free of overflowing blob shapes
   })();
 
   $('#year').textContent = new Date().getFullYear();
