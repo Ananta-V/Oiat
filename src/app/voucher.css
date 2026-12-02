@@ -135,14 +135,12 @@
 
 @keyframes couponReveal {
   0% {
-    opacity: 0;
-    transform: translateY(24px) scale(0.96);
-    filter: blur(6px);
+    opacity: 0.72;
+    transform: translateY(12px) scale(0.985);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
@@ -546,6 +544,56 @@
   border-radius: 50%;
   background: #ddb778;
   box-shadow: 0 0 8px rgba(221, 183, 120, 0.7);
+}
+
+/* Smooth swap animation when token refreshes */
+.coupon-ticket.is-swapping {
+  animation: couponSwapPulse 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes couponSwapPulse {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.975) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Recently claimed token confirmation tray */
+.coupon-claimed-tray {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(74, 189, 118, 0.12);
+  border: 1px solid rgba(74, 189, 118, 0.42);
+}
+
+.coupon-claimed-tray-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.coupon-claimed-tray-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #9bf0b9;
+}
+
+.coupon-claimed-tray-code {
+  font-family: "Manrope", ui-monospace, SFMono-Regular, monospace;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fbf3e2;
 }
 
 /* Loading & Sold Out states */

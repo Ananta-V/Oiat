@@ -1,21 +1,16 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Copy, Download, ShoppingBag, Sparkles } from "lucide-react";
-import { formatCouponSerial, TOTAL_COUPONS } from "@/lib/coupons-500";
+import { supabase } from "@/lib/supabase";
 import { saveCouponImageToGallery } from "@/lib/coupon-canvas";
 import "@/app/voucher.css";
 
-interface IssuedCoupon {
-  serial: number;
+interface LiveCoupon {
   code: string;
   discountPercent: number;
-  status?: "available" | "claimed" | "redeemed";
-  claimedAt?: string;
 }
-
-const STORAGE_KEY = "oiai_my_coupon";
 
 async function copyCodeToClipboard(code: string): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.clipboard && window.isSecureContext) {
@@ -46,82 +41,119 @@ export default function VoucherPage() {
   const [loading, setLoading] = useState(true);
   const [soldOut, setSoldOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [coupon, setCoupon] = useState<IssuedCoupon | null>(null);
-  const [remaining, setRemaining] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [coupon, setCoupon] = useState<LiveCoupon | null>(null);
+  const [isSwapping, setIsSwapping] = useState(false);
+  const [busyAction, setBusyAction] = useState<"copy" | "download" | null>(null);
+  const [lastClaimed, setLastClaimed] = useState<{ code: string; action: "copy" | "download" } | null>(null);
+  const [reCopied, setReCopied] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string>("");
 
   const ticketRef = useRef<HTMLDivElement | null>(null);
+  const currentCodeRef = useRef<string | null>(null);
+  const claimingRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function claimOrLoadToken() {
-      let existingCode: string | undefined;
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed?.code && typeof parsed.code === "string") {
-            existingCode = parsed.code;
-          }
-        }
-      } catch {
-        // Ignore corrupt localStorage
-      }
-
-      try {
-        const res = await fetch("/api/coupons/issue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(existingCode ? { existingCode } : {}),
-        });
-        const data = await res.json();
-        if (!mounted) return;
-
-        if (data?.soldOut) {
-          setSoldOut(true);
-          setRemaining(0);
-          setLoading(false);
-          return;
-        }
-
-        if (!res.ok || !data?.coupon) {
-          setError(data?.error || "Could not unlock your coupon pass right now.");
-          setLoading(false);
-          return;
-        }
-
-        const issued: IssuedCoupon = {
-          serial: data.coupon.serial,
-          code: data.coupon.code,
-          discountPercent: data.coupon.discountPercent || 20,
-          status: data.coupon.status,
-          claimedAt: data.coupon.claimedAt,
-        };
-
-        setCoupon(issued);
-        setRemaining(typeof data.remaining === "number" ? data.remaining : null);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(issued));
-        } catch {
-          // Ignore storage quota errors
-        }
-        setLoading(false);
-      } catch {
-        if (!mounted) return;
-        setError("Network hiccup while issuing your golden pass. Please refresh.");
-        setLoading(false);
-      }
+  const applyCouponWithSwap = useCallback((next: LiveCoupon | null, isInitial = false) => {
+    if (!next) {
+      currentCodeRef.current = null;
+      setCoupon(null);
+      setSoldOut(true);
+      return;
     }
 
-    claimOrLoadToken();
+    const prevCode = currentCodeRef.current;
+    currentCodeRef.current = next.code;
+    setSoldOut(false);
+
+    if (!isInitial && prevCode && prevCode !== next.code) {
+      setIsSwapping(true);
+      setCoupon(next);
+      window.setTimeout(() => setIsSwapping(false), 520);
+    } else {
+      setCoupon(next);
+    }
+  }, []);
+
+  const fetchLiveAvailable = useCallback(
+    async (isInitial = false) => {
+      if (claimingRef.current) return;
+      try {
+        const res = await fetch("/api/coupons/current", { cache: "no-store" });
+        const data = await res.json();
+
+        if (data?.soldOut) {
+          applyCouponWithSwap(null, isInitial);
+          if (isInitial) setLoading(false);
+          return;
+        }
+
+        if (res.ok && data?.coupon?.code) {
+          applyCouponWithSwap(
+            {
+              code: data.coupon.code,
+              discountPercent: data.coupon.discountPercent || 20,
+            },
+            isInitial
+          );
+          setError(null);
+        } else if (isInitial) {
+          setError(data?.error || "Could not load your golden pass right now.");
+        }
+      } catch {
+        if (isInitial) {
+          setError("Network hiccup while loading your golden pass. Please refresh.");
+        }
+      } finally {
+        if (isInitial) setLoading(false);
+      }
+    },
+    [applyCouponWithSwap]
+  );
+
+  // 1. Initial load + Realtime subscription + fast 2s live sync across concurrent users
+  useEffect(() => {
+    fetchLiveAvailable(true);
+
+    // Supabase Realtime listener: triggers immediately when another visitor claims a token
+    const channel = supabase
+      .channel("oiai-live-coupon-pool")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "products", filter: "id=eq.site_coupons_500" },
+        () => {
+          fetchLiveAvailable(false);
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "coupon_tokens" },
+        () => {
+          fetchLiveAvailable(false);
+        }
+      )
+      .subscribe();
+
+    // Lightweight 2s fallback poll so multi-user swaps are instant even if Realtime is disabled
+    const intervalId = window.setInterval(() => {
+      if (!document.hidden && !claimingRef.current) {
+        fetchLiveAvailable(false);
+      }
+    }, 2000);
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchLiveAvailable(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      mounted = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+      try {
+        supabase.removeChannel(channel);
+      } catch {
+        // ignore cleanup error
+      }
     };
-  }, []);
+  }, [fetchLiveAvailable]);
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (e.pointerType !== "mouse" || !ticketRef.current) return;
@@ -137,37 +169,87 @@ export default function VoucherPage() {
     ticketRef.current.style.transform = "rotateY(0deg) rotateX(0deg)";
   }
 
-  async function handleCopy() {
-    if (!coupon) return;
-    const ok = await copyCodeToClipboard(coupon.code);
-    if (ok) {
-      setCopied(true);
-      setFeedbackMsg(`Code ${coupon.code} copied — paste it in your bag for 20% OFF.`);
-      window.setTimeout(() => setCopied(false), 2400);
-    } else {
-      setFeedbackMsg(`Select and copy your code: ${coupon.code}`);
+  async function claimAndPerform(action: "copy" | "download") {
+    if (!coupon || claimingRef.current) return;
+    claimingRef.current = true;
+    setBusyAction(action);
+    setFeedbackMsg("");
+
+    try {
+      const res = await fetch("/api/coupons/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: coupon.code, action }),
+      });
+      const data = await res.json();
+
+      if (data?.soldOut || !res.ok || !data?.claimedCoupon?.code) {
+        if (data?.soldOut) {
+          applyCouponWithSwap(null);
+        } else {
+          setFeedbackMsg(data?.error || "Could not reserve this token right now. Please try again.");
+        }
+        return;
+      }
+
+      const claimedCode: string = data.claimedCoupon.code;
+      const discountPercent: number = data.claimedCoupon.discountPercent || 20;
+
+      // Save the user's claimed token locally for convenience (e.g. reference)
+      try {
+        localStorage.setItem(
+          "oiai_last_claimed_coupon",
+          JSON.stringify({ code: claimedCode, discountPercent, action })
+        );
+      } catch {
+        // ignore
+      }
+
+      setLastClaimed({ code: claimedCode, action });
+
+      if (action === "copy") {
+        const copiedOk = await copyCodeToClipboard(claimedCode);
+        setFeedbackMsg(
+          copiedOk
+            ? `Copied ${claimedCode}! Enter it in your bag for 20% OFF.`
+            : `Your token is ${claimedCode} — tap copy below to paste in your bag.`
+        );
+      } else {
+        const outcome = await saveCouponImageToGallery({
+          code: claimedCode,
+          discountPercent,
+        });
+        setFeedbackMsg(
+          outcome === "shared"
+            ? `Pass ${claimedCode} ready — tap 'Save Image' to save to Photos.`
+            : `Saved ${claimedCode} to your Downloads / Gallery!`
+        );
+      }
+
+      // Immediately replace the on-screen card with the next fresh token
+      if (data.nextCoupon?.code) {
+        applyCouponWithSwap({
+          code: data.nextCoupon.code,
+          discountPercent: data.nextCoupon.discountPercent || 20,
+        });
+      } else {
+        applyCouponWithSwap(null);
+      }
+    } catch {
+      setFeedbackMsg("Something went wrong. Please try again.");
+    } finally {
+      claimingRef.current = false;
+      setBusyAction(null);
     }
   }
 
-  async function handleDownload() {
-    if (!coupon || downloading) return;
-    setDownloading(true);
-    setFeedbackMsg("");
-    try {
-      const outcome = await saveCouponImageToGallery({
-        code: coupon.code,
-        serial: coupon.serial,
-        discountPercent: coupon.discountPercent,
-      });
-      setFeedbackMsg(
-        outcome === "shared"
-          ? "Tap 'Save Image' to keep your golden pass in Photos."
-          : "Golden coupon saved to your Downloads / Gallery."
-      );
-    } catch {
-      setFeedbackMsg("Could not export the image right now. You can screenshot or copy the code above.");
-    } finally {
-      setDownloading(false);
+  async function handleReCopyLast() {
+    if (!lastClaimed) return;
+    const ok = await copyCodeToClipboard(lastClaimed.code);
+    if (ok) {
+      setReCopied(true);
+      setFeedbackMsg(`Copied ${lastClaimed.code}! Paste it in your bag for 20% OFF.`);
+      window.setTimeout(() => setReCopied(false), 2200);
     }
   }
 
@@ -193,7 +275,7 @@ export default function VoucherPage() {
             Your Golden <em>Chocolate Pass</em>
           </h1>
           <p className="coupon-subheading">
-            Save this numbered coupon to your gallery or copy the code straight into your bag for 20% off.
+            Download this pass to your gallery or copy the code straight into your bag for a flat 20% off.
           </p>
         </header>
 
@@ -202,15 +284,15 @@ export default function VoucherPage() {
             <div className="coupon-spinner" />
             <h2 className="coupon-state-title">Unwrapping your pass…</h2>
             <p className="coupon-state-desc">
-              Reserving a unique numbered token from our 500 small-batch chocolate coupons.
+              Preparing a fresh chocolate coupon pass just for you.
             </p>
           </section>
         ) : soldOut ? (
           <section className="coupon-state-card">
             <Sparkles size={28} color="#ddb778" />
-            <h2 className="coupon-state-title">All 500 Passes Claimed</h2>
+            <h2 className="coupon-state-title">All Golden Passes Claimed</h2>
             <p className="coupon-state-desc">
-              Every single golden pass from this batch has found a home. Our handmade chocolates are still fresh and waiting in the store.
+              Every golden pass from this batch has been claimed. Our handmade chocolates are still fresh and waiting in the store.
             </p>
             <Link href="/" className="coupon-btn-primary" style={{ textDecoration: "none", marginTop: 8 }}>
               <ShoppingBag size={16} />
@@ -237,7 +319,11 @@ export default function VoucherPage() {
               onPointerMove={handlePointerMove}
               onPointerLeave={handlePointerLeave}
             >
-              <article className="coupon-ticket" ref={ticketRef} aria-label={`OiAI 20% OFF Coupon ${coupon.code}`}>
+              <article
+                className={`coupon-ticket ${isSwapping ? "is-swapping" : ""}`}
+                ref={ticketRef}
+                aria-label={`OiAI 20% OFF Coupon ${coupon.code}`}
+              >
                 <div className="coupon-ticket-sheen" aria-hidden="true" />
 
                 <div className="coupon-ticket-frame">
@@ -251,9 +337,7 @@ export default function VoucherPage() {
                         </div>
                       </div>
 
-                      <span className="coupon-serial-pill">
-                        TOKEN #{formatCouponSerial(coupon.serial)} / {TOTAL_COUPONS}
-                      </span>
+                      <span className="coupon-serial-pill">GOLDEN PASS</span>
                     </div>
 
                     <div className="coupon-offer-hero">
@@ -280,24 +364,19 @@ export default function VoucherPage() {
                       </span>
                       <button
                         type="button"
-                        className={`coupon-inline-copy ${copied ? "is-copied" : ""}`}
-                        onClick={handleCopy}
+                        className="coupon-inline-copy"
+                        onClick={() => claimAndPerform("copy")}
+                        disabled={busyAction !== null}
                         aria-label={`Copy coupon code ${coupon.code}`}
                       >
-                        {copied ? <Check size={14} /> : <Copy size={14} />}
-                        <span>{copied ? "Copied" : "Copy"}</span>
+                        <Copy size={14} />
+                        <span>{busyAction === "copy" ? "…" : "Copy"}</span>
                       </button>
                     </div>
 
-                    {coupon.status === "redeemed" ? (
-                      <div className="coupon-redeemed-banner">
-                        This coupon pass has already been marked redeemed.
-                      </div>
-                    ) : (
-                      <p className="coupon-stub-hint">
-                        Enter this code in your bag to apply a straight 20% discount.
-                      </p>
-                    )}
+                    <p className="coupon-stub-hint">
+                      Enter this code in your bag to apply a straight 20% discount.
+                    </p>
                   </div>
                 </div>
               </article>
@@ -309,42 +388,55 @@ export default function VoucherPage() {
                   type="button"
                   id="download-coupon-btn"
                   className="coupon-btn-primary"
-                  onClick={handleDownload}
-                  disabled={downloading}
+                  onClick={() => claimAndPerform("download")}
+                  disabled={busyAction !== null}
                 >
                   <Download size={17} />
-                  <span>{downloading ? "Saving Pass…" : "Download to Gallery"}</span>
+                  <span>{busyAction === "download" ? "Saving Pass…" : "Download to Gallery"}</span>
                 </button>
 
                 <button
                   type="button"
                   id="copy-coupon-btn"
-                  className={`coupon-btn-secondary ${copied ? "is-copied" : ""}`}
-                  onClick={handleCopy}
+                  className="coupon-btn-secondary"
+                  onClick={() => claimAndPerform("copy")}
+                  disabled={busyAction !== null}
                 >
-                  {copied ? <Check size={16} /> : <Copy size={16} />}
-                  <span>{copied ? "Copied!" : "Copy Code"}</span>
+                  <Copy size={16} />
+                  <span>{busyAction === "copy" ? "Copying…" : "Copy Code"}</span>
                 </button>
               </div>
 
+              {lastClaimed && (
+                <div className="coupon-claimed-tray" id="coupon-claimed-tray">
+                  <div className="coupon-claimed-tray-info">
+                    <span className="coupon-claimed-tray-label">
+                      {lastClaimed.action === "download" ? "SAVED TO GALLERY" : "YOUR COPIED TOKEN"}
+                    </span>
+                    <strong className="coupon-claimed-tray-code" id="last-claimed-code">
+                      {lastClaimed.code}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    className={`coupon-inline-copy ${reCopied ? "is-copied" : ""}`}
+                    onClick={handleReCopyLast}
+                  >
+                    {reCopied ? <Check size={13} /> : <Copy size={13} />}
+                    <span>{reCopied ? "Copied" : "Copy again"}</span>
+                  </button>
+                </div>
+              )}
+
               <Link href="/?openCart=true" className="coupon-shop-cta">
                 <ShoppingBag size={15} />
-                <span>Go to Bag & Enter Code</span>
+                <span>Go to Bag &amp; Enter Code</span>
               </Link>
             </div>
 
             <div className="coupon-feedback-note" role="status" aria-live="polite">
               {feedbackMsg}
             </div>
-
-            {remaining !== null && (
-              <div className="coupon-pool-meta">
-                <span className="coupon-pool-dot" aria-hidden="true" />
-                <span>
-                  {remaining} of {TOTAL_COUPONS} golden passes remaining
-                </span>
-              </div>
-            )}
           </>
         )}
       </div>

@@ -1,8 +1,5 @@
-import { formatCouponSerial, TOTAL_COUPONS } from "@/lib/coupons-500";
-
 export interface CouponCardRenderData {
   code: string;
-  serial: number;
   discountPercent: number;
 }
 
@@ -29,6 +26,7 @@ function drawRoundedRect(
 
 /**
  * Draws a gallery-ready 1080x1520 luxury chocolate coupon PNG onto an offscreen canvas.
+ * Intentionally omits any serial/counter numbers (e.g. TOKEN #002 / 500).
  */
 export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<Blob> {
   if (typeof document !== "undefined" && "fonts" in document) {
@@ -57,8 +55,8 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
 
   // Subtle ambient golden dust specks
   for (let i = 0; i < 65; i++) {
-    const px = ((i * 197 + 83) % W);
-    const py = ((i * 313 + 127) % H);
+    const px = (i * 197 + 83) % W;
+    const py = (i * 313 + 127) % H;
     const pr = 1.2 + (i % 3) * 0.9;
     ctx.beginPath();
     ctx.fillStyle = `rgba(227, 191, 128, ${0.06 + (i % 5) * 0.03})`;
@@ -104,7 +102,7 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
   ctx.fillStyle = sheen;
   ctx.fillRect(cardX, cardY, cardW, cardH);
 
-  // Subtle decorative inner gold hairline frames
+  // Decorative inner gold hairline frames
   drawRoundedRect(ctx, cardX + 26, cardY + 26, cardW - 52, cardH - 52, 26);
   ctx.strokeStyle = "rgba(221, 183, 120, 0.48)";
   ctx.lineWidth = 2.5;
@@ -153,10 +151,7 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
   ctx.stroke();
   ctx.restore();
 
-  // 4. Top header inside ticket: OiAI brand + Edition Serial
-  const serialText = `TOKEN #${formatCouponSerial(data.serial)} / ${TOTAL_COUPONS}`;
-
-  // Monogram seal on left
+  // 4. Top header inside ticket: OiAI brand + GOLDEN PASS badge (no token numbers)
   ctx.save();
   ctx.beginPath();
   ctx.arc(cardX + 104, cardY + 114, 38, 0, Math.PI * 2);
@@ -183,9 +178,9 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
   ctx.fillText("HANDMADE CHOCOLATES", cardX + 160, cardY + 132);
   ctx.restore();
 
-  // Serial pill on right
+  // Clean Golden Pass pill on right
   ctx.save();
-  const pillW = 248;
+  const pillW = 210;
   const pillH = 44;
   const pillX = cardX + cardW - pillW - 64;
   const pillY = cardY + 92;
@@ -200,7 +195,7 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
   ctx.font = '700 17px "Manrope", system-ui, sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(serialText, pillX + pillW / 2, pillY + pillH / 2 + 1);
+  ctx.fillText("GOLDEN PASS", pillX + pillW / 2, pillY + pillH / 2 + 1);
   ctx.restore();
 
   // Thin ornamental divider under header
@@ -220,7 +215,7 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
 
   ctx.fillStyle = "rgba(221, 183, 120, 0.85)";
   ctx.font = '700 22px "Manrope", system-ui, sans-serif';
-  ctx.fillText("GOLDEN ATELIER PASS", W / 2, cardY + 290);
+  ctx.fillText("EXCLUSIVE CHOCOLATE OFFER", W / 2, cardY + 290);
 
   ctx.fillStyle = "#fbf0d4";
   ctx.font = 'italic 700 174px "Cormorant Garamond", Georgia, serif';
@@ -279,7 +274,7 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
 
   ctx.fillStyle = "rgba(221, 183, 120, 0.55)";
   ctx.font = '700 16px "Manrope", system-ui, sans-serif';
-  ctx.fillText("OIAI CHOCOLATES  ·  HYDERABAD  ·  LIMITED 500 EDITION", W / 2, cardY + cardH - 58);
+  ctx.fillText("OIAI CHOCOLATES  ·  HANDMADE IN HYDERABAD", W / 2, cardY + cardH - 58);
   ctx.restore();
 
   return new Promise<Blob>((resolve, reject) => {
@@ -297,7 +292,6 @@ export async function saveCouponImageToGallery(data: CouponCardRenderData): Prom
   const blob = await renderCouponPngBlob(data);
   const fileName = `OiAI-20-OFF-${data.code}.png`;
 
-  // On iOS / iPadOS, native Web Share with file lets users tap "Save Image" straight into Photos
   const isIOS =
     typeof navigator !== "undefined" &&
     (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -315,14 +309,12 @@ export async function saveCouponImageToGallery(data: CouponCardRenderData): Prom
         return "shared";
       }
     } catch (err) {
-      // If user dismissed share sheet, fall through or respect abort
       if (err instanceof DOMException && err.name === "AbortError") {
         return "shared";
       }
     }
   }
 
-  // On Android & Desktop, direct PNG download saves cleanly into Downloads / Gallery
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

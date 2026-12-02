@@ -128,8 +128,7 @@ export function initializeOiAI() {
       // 4. Update WhatsApp order button
       const waBtn = card.querySelector<HTMLAnchorElement>('.card-wa-btn');
       if (waBtn) {
-        const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${pieces} pieces of ${product.name} (${money(price)}) from OiAI Chocolates. How can we coordinate?`);
-        waBtn.href = `https://wa.me/916303648554?text=${waText}`;
+        waBtn.href = buildSingleProductWaUrl(product.name, pieces, price);
       }
 
       // 5. Update card cart controls for this specific variant
@@ -154,8 +153,7 @@ export function initializeOiAI() {
       if (qvWeightEl) qvWeightEl.textContent = `Box of ${pieces} pieces`;
       const qvWaBtn = $('.qv-whatsapp-order-btn') as HTMLAnchorElement | null;
       if (qvWaBtn) {
-        const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${pieces} pieces of ${product.name} (${money(price)}) from OiAI Chocolates. How can we coordinate delivery in Hyderabad?`);
-        qvWaBtn.href = `https://wa.me/916303648554?text=${waText}`;
+        qvWaBtn.href = buildSingleProductWaUrl(product.name, pieces, price, 'How can we coordinate delivery in Hyderabad?');
       }
       const qvWrap = $(`[data-qv-cart-controls="${idStr}"]`);
       if (qvWrap) {
@@ -175,13 +173,38 @@ export function initializeOiAI() {
     }
   }
 
+  function getAppliedCoupon(): { code: string; discountPercent: number } | null {
+    try {
+      const stored = localStorage.getItem('oiai_coupon');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed.code === 'string' && parsed.code.trim()) {
+          return {
+            code: parsed.code.trim().toUpperCase(),
+            discountPercent: Number(parsed.discountPercent) || 20,
+          };
+        }
+      }
+    } catch {}
+    return null;
+  }
+
+  function buildSingleProductWaUrl(productName: string, pieces: number, price: number, suffix = 'How can we coordinate?') {
+    const c = getAppliedCoupon();
+    const tokenLine = c
+      ? `\nCoupon Token: ${c.code} (${c.discountPercent}% OFF · -${money(Math.round((price * c.discountPercent) / 100))})\nTotal: ${money(Math.max(0, price - Math.round((price * c.discountPercent) / 100)))}`
+      : '';
+    const text = `Hi Laxmi! I'd love to order a Box of ${pieces} pieces of ${productName} (${money(price)}) from OiAI Chocolates.${tokenLine}\n\n${suffix}`;
+    return `https://wa.me/916303648554?text=${encodeURIComponent(text)}`;
+  }
+
   function productCard(product, index) {
     const variants = getProductVariants(product);
     const activeVariant = selectedVariants[String(product.id)] || variants.find(v => v.pieces === 6) || variants[0];
     const activePrice = activeVariant.price;
     const activePieces = activeVariant.pieces;
 
-    const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${activePieces} pieces of ${product.name} (${money(activePrice)}) from OiAI Chocolates. How can we coordinate?`);
+    const waHref = buildSingleProductWaUrl(product.name, activePieces, activePrice);
     const totalCountStr = String(PRODUCTS.length).padStart(2, '0');
     const indexStr = String(index + 1).padStart(2, '0');
     return `<div class="product-card hanging-product" data-product-name="${escapeHTML(product.name)}" data-product-id="${product.id}" role="button" tabindex="0" aria-label="View details for ${escapeHTML(product.name)}" style="--hang-angle:${index % 2 ? '1.15deg' : '-1.05deg'};--hang-drop:${[0, 8, 3, 11, 2, 7, 1, 9, 4][index] || 0}px;animation-delay:${Math.min(index, 8) * 45}ms">
@@ -226,7 +249,7 @@ export function initializeOiAI() {
           ${renderCardCartHtml(product.id, product.name, activePieces)}
         </div>
         <span class="card-action-links">
-          <a href="https://wa.me/916303648554?text=${waText}" target="_blank" rel="noopener noreferrer" class="card-wa-btn" onclick="event.stopPropagation()" aria-label="Order ${escapeHTML(product.name)} on WhatsApp">Order 💬</a>
+          <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="card-wa-btn" onclick="event.stopPropagation()" aria-label="Order ${escapeHTML(product.name)} on WhatsApp">Order 💬</a>
           <span class="batch-mark">Details &amp; Notes ↗</span>
         </span>
       </span>
@@ -525,13 +548,11 @@ export function initializeOiAI() {
   }
 
   function renderProductDetail(p: any) {
-    const whatsappNum = "916303648554";
     const variants = getProductVariants(p);
     const activeVariant = selectedVariants[String(p.id)] || variants.find(v => v.pieces === 6) || variants[0];
     const activePieces = activeVariant.pieces;
     const activePrice = activeVariant.price;
-    const waText = encodeURIComponent(`Hi Laxmi! I'd love to order a Box of ${activePieces} pieces of ${p.name} (${money(activePrice)}) from OiAI Chocolates. How can we coordinate delivery in Hyderabad?`);
-    const waUrl = "https://wa.me/" + whatsappNum + "?text=" + waText;
+    const waUrl = buildSingleProductWaUrl(p.name, activePieces, activePrice, 'How can we coordinate delivery in Hyderabad?');
 
     $('#quick-view-content').innerHTML = `
       <div class="qv-detail-split-container">
@@ -1221,6 +1242,7 @@ export function initializeOiAI() {
         couponMsgEl.className = 'cart-coupon-msg is-success';
       }
       renderCart();
+      renderProducts();
     } catch {
       if (couponMsgEl) {
         couponMsgEl.textContent = 'Could not verify coupon right now. Please try again.';
@@ -1253,6 +1275,7 @@ export function initializeOiAI() {
         couponMsgEl.className = 'cart-coupon-msg';
       }
       renderCart();
+      renderProducts();
       if (couponInput) couponInput.focus();
     });
   }
@@ -1286,25 +1309,13 @@ export function initializeOiAI() {
     if (!items.length) return;
     const subtotal = getCartTotals();
 
-    let appliedCoupon: { code: string; discountPercent: number } | null = null;
-    try {
-      const stored = localStorage.getItem('oiai_coupon');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && typeof parsed.code === 'string' && parsed.code.trim()) {
-          appliedCoupon = {
-            code: parsed.code.trim().toUpperCase(),
-            discountPercent: Number(parsed.discountPercent) || 20,
-          };
-        }
-      }
-    } catch {}
+    const appliedCoupon = getAppliedCoupon();
 
     let discount = 0;
     let couponText = '';
     if (appliedCoupon && subtotal > 0) {
       discount = Math.round((subtotal * appliedCoupon.discountPercent) / 100);
-      couponText = `\nCoupon Applied: ${appliedCoupon.code} (${appliedCoupon.discountPercent}% OFF · -${money(discount)})`;
+      couponText = `\nCoupon Token: ${appliedCoupon.code} (${appliedCoupon.discountPercent}% OFF · -${money(discount)})`;
     }
 
     const total = Math.max(0, subtotal - discount);
