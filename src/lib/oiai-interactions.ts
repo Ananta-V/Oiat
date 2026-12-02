@@ -420,194 +420,46 @@ export function initializeOiAI() {
     const checkoutButton = $('#checkout-button');
     if (checkoutButton) checkoutButton.disabled = items.length === 0;
 
-    // Voucher calculation & multi-voucher UI sync (matching Image 1 & wireframe)
-    let appliedVoucher: any = null;
+    // Simple straight 20% coupon calculation
+    let appliedCoupon: { code: string; discountPercent: number } | null = null;
     try {
-      const stored = localStorage.getItem('oiai_voucher');
-      if (stored) appliedVoucher = JSON.parse(stored);
+      const stored = localStorage.getItem('oiai_coupon');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed.code === 'string' && parsed.code.trim()) {
+          appliedCoupon = {
+            code: parsed.code.trim().toUpperCase(),
+            discountPercent: Number(parsed.discountPercent) || 20,
+          };
+        }
+      }
     } catch {}
 
-    const voucherSection = $('#cart-voucher-section');
-    if (voucherSection) voucherSection.style.display = 'block';
-
-    const topVoucherTitle = $('#cart-top-voucher-title');
-    const topVoucherSubtitle = $('#cart-top-voucher-subtitle');
-    const topVoucherBadge = $('#cart-top-voucher-badge');
-
-    const voucherAppliedTitle = $('#cart-voucher-applied-title');
-    const voucherTriggerNote = document.querySelector('.cart-voucher-trigger-note');
-    const voucherTriggerBadge = $('#cart-voucher-trigger-badge');
-    const voucherCountEl = $('#cart-vouchers-count');
-    const voucherListEl = $('#cart-vouchers-list');
+    const couponInputRow = $('#cart-coupon-input-row');
+    const couponAppliedRow = $('#cart-coupon-applied');
+    const couponAppliedText = $('#cart-coupon-applied-text');
     const voucherDiscountRow = $('#cart-voucher-discount-row');
     const voucherDiscountEl = $('#cart-voucher-discount');
     const totalLineEl = $('#cart-total-line');
     const totalEl = $('#cart-total');
-    const voucherRemoveBtn = $('#cart-voucher-remove');
 
-    // Default active vouchers
-    const baseVouchers = [
-      {
-        id: 'voucher-1',
-        code: 'OOPS-A7K9P2',
-        discountType: 'percentage',
-        discountValue: 20,
-        minOrderAmount: 499,
-        maxDiscount: 200,
-        description: '20% OFF on handcrafted chocolates',
-        isActive: true,
-      },
-      {
-        id: 'voucher-2',
-        code: 'OOPS-M4X8Q1',
-        discountType: 'fixed',
-        discountValue: 100,
-        minOrderAmount: 799,
-        maxDiscount: null,
-        description: 'Flat ₹100 OFF on orders above ₹799',
-        isActive: true,
-      },
-    ];
+    const discountAmount =
+      appliedCoupon && subtotal > 0
+        ? Math.round((subtotal * appliedCoupon.discountPercent) / 100)
+        : 0;
 
-    // Read claimed voucher codes from localStorage
-    let claimedCodes: string[] = [];
-    try {
-      const storedClaimed = localStorage.getItem('oiai_claimed_vouchers');
-      if (storedClaimed) {
-        const parsed = JSON.parse(storedClaimed);
-        if (Array.isArray(parsed)) claimedCodes = parsed;
+    if (appliedCoupon) {
+      if (couponInputRow) couponInputRow.style.display = 'none';
+      if (couponAppliedRow) couponAppliedRow.style.display = 'flex';
+      if (couponAppliedText) {
+        couponAppliedText.textContent = `${appliedCoupon.code} · ${appliedCoupon.discountPercent}% OFF`;
       }
-    } catch {}
-
-    // Show claimed vouchers if customer has claimed vouchers, otherwise all active base vouchers
-    const displayVouchers = baseVouchers.filter((v: any) => {
-      if (!v.isActive) return false;
-      if (claimedCodes.length > 0) {
-        return claimedCodes.includes(v.code);
-      }
-      return true;
-    });
-
-    if (voucherCountEl) {
-      voucherCountEl.textContent = String(displayVouchers.length);
-    }
-
-    let discountAmount = 0;
-
-    // Check if the currently applied voucher is eligible with current subtotal
-    if (appliedVoucher && appliedVoucher.isActive) {
-      if (subtotal >= appliedVoucher.minOrderAmount) {
-        if (appliedVoucher.discountType === 'percentage') {
-          discountAmount = Math.round((subtotal * appliedVoucher.discountValue) / 100);
-          if (appliedVoucher.maxDiscount && discountAmount > appliedVoucher.maxDiscount) {
-            discountAmount = appliedVoucher.maxDiscount;
-          }
-        } else {
-          discountAmount = Math.min(appliedVoucher.discountValue, subtotal);
-        }
-      }
-    }
-
-    // Update Top Voucher Banner (replacing delivery meter) & Compact Banner in Main Bag View
-    if (appliedVoucher && appliedVoucher.isActive && discountAmount > 0) {
-      if (topVoucherTitle) topVoucherTitle.textContent = `${appliedVoucher.code} (-₹${discountAmount})`;
-      if (topVoucherSubtitle) topVoucherSubtitle.textContent = `Voucher applied! Tap to change or remove.`;
-      if (topVoucherBadge) topVoucherBadge.innerHTML = `Change <b>→</b>`;
-
-      if (voucherAppliedTitle) voucherAppliedTitle.textContent = `${appliedVoucher.code} (-₹${discountAmount})`;
-      if (voucherTriggerNote) voucherTriggerNote.textContent = `Voucher applied! Tap to change or remove.`;
-      if (voucherTriggerBadge) voucherTriggerBadge.innerHTML = `Change <b>→</b>`;
-      if (voucherRemoveBtn) voucherRemoveBtn.style.display = 'inline-block';
-    } else if (appliedVoucher && appliedVoucher.isActive && subtotal < appliedVoucher.minOrderAmount) {
-      const needed = appliedVoucher.minOrderAmount - subtotal;
-      if (topVoucherTitle) topVoucherTitle.textContent = `${appliedVoucher.code} (Need ₹${needed} more)`;
-      if (topVoucherSubtitle) topVoucherSubtitle.textContent = `Add ₹${needed} more to your bag to apply this voucher!`;
-      if (topVoucherBadge) topVoucherBadge.innerHTML = `Vouchers <b>→</b>`;
-
-      if (voucherAppliedTitle) voucherAppliedTitle.textContent = `${appliedVoucher.code} (Need ₹${needed} more)`;
-      if (voucherTriggerNote) voucherTriggerNote.textContent = `Add ₹${needed} more to your bag to apply this voucher!`;
-      if (voucherTriggerBadge) voucherTriggerBadge.innerHTML = `Vouchers <b>→</b>`;
-      if (voucherRemoveBtn) voucherRemoveBtn.style.display = 'inline-block';
     } else {
-      const countNote = claimedCodes.length > 0 ? `${claimedCodes.length} claimed voucher${claimedCodes.length > 1 ? 's' : ''} available ♥` : `Select from your claimed vouchers for discounts ♥`;
-      if (topVoucherTitle) topVoucherTitle.textContent = `Apply Voucher`;
-      if (topVoucherSubtitle) topVoucherSubtitle.textContent = countNote;
-      if (topVoucherBadge) topVoucherBadge.innerHTML = `Select Voucher <b>→</b>`;
-
-      if (voucherAppliedTitle) voucherAppliedTitle.textContent = `Apply Voucher`;
-      if (voucherTriggerNote) voucherTriggerNote.textContent = countNote;
-      if (voucherTriggerBadge) voucherTriggerBadge.innerHTML = `Vouchers <b>→</b>`;
-      if (voucherRemoveBtn) voucherRemoveBtn.style.display = 'none';
+      if (couponInputRow) couponInputRow.style.display = 'flex';
+      if (couponAppliedRow) couponAppliedRow.style.display = 'none';
     }
 
-    if (voucherListEl) {
-      voucherListEl.innerHTML = '';
-
-      displayVouchers.forEach((v: any) => {
-        const isEligible = subtotal >= v.minOrderAmount;
-        const isSelected = appliedVoucher && appliedVoucher.code === v.code && isEligible;
-        const isPercentage = v.discountType === 'percentage';
-        const needed = Math.max(0, v.minOrderAmount - subtotal);
-
-        const card = document.createElement('div');
-        card.className = `cart-voucher-card ${isSelected ? 'is-selected' : ''} ${!isEligible ? 'is-disabled' : ''}`;
-        card.setAttribute('role', 'button');
-        card.setAttribute('tabindex', isEligible ? '0' : '-1');
-        card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-        card.setAttribute('aria-disabled', isEligible ? 'false' : 'true');
-
-        card.innerHTML = `
-          <div class="cart-voucher-card-top">
-            <span class="cart-voucher-code">${v.code}</span>
-            <span class="cart-voucher-badge ${isEligible ? 'badge-avail' : 'badge-lock'}">
-              ${isEligible ? 'Available' : 'Unavailable'}
-            </span>
-          </div>
-
-          <div class="cart-voucher-discount ${isPercentage ? 'is-percent' : 'is-fixed'}">
-            ${isPercentage ? `${v.discountValue}% OFF` : `₹${v.discountValue} OFF`}
-          </div>
-
-          <div class="cart-voucher-terms">
-            Minimum order ₹${v.minOrderAmount}${v.maxDiscount ? ` · Maximum discount ₹${v.maxDiscount}` : ''}
-          </div>
-
-          ${!isEligible ? `
-            <div class="cart-voucher-lock-hint">
-              🔒 Add ₹${needed} more to unlock
-            </div>
-          ` : ''}
-
-          <div class="cart-voucher-card-action">
-            <button
-              type="button"
-              class="cart-voucher-btn ${isSelected ? 'btn-selected' : isEligible ? 'btn-select' : 'btn-disabled'}"
-              ${!isEligible ? 'disabled' : ''}
-            >
-              ${isSelected ? 'Selected' : isEligible ? 'Select' : 'Locked'}
-            </button>
-          </div>
-        `;
-
-        // Click handler to select or toggle voucher and take back to main bag
-        if (isEligible) {
-          card.addEventListener('click', () => {
-            if (isSelected) {
-              localStorage.removeItem('oiai_voucher');
-            } else {
-              localStorage.setItem('oiai_voucher', JSON.stringify(v));
-            }
-            renderCart();
-            showCartMainView();
-          });
-        }
-
-        voucherListEl.appendChild(card);
-      });
-    }
-
-    // Update discount row and total line in Main Bag
-    if (discountAmount > 0 && appliedVoucher) {
+    if (discountAmount > 0 && appliedCoupon) {
       if (voucherDiscountRow) voucherDiscountRow.style.display = 'flex';
       if (voucherDiscountEl) voucherDiscountEl.textContent = `-₹${discountAmount}`;
       if (totalLineEl) totalLineEl.style.display = 'flex';
@@ -615,16 +467,6 @@ export function initializeOiAI() {
     } else {
       if (voucherDiscountRow) voucherDiscountRow.style.display = 'none';
       if (totalLineEl) totalLineEl.style.display = 'none';
-    }
-
-    if (voucherRemoveBtn && !voucherRemoveBtn.dataset.bound) {
-      voucherRemoveBtn.dataset.bound = 'true';
-      voucherRemoveBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        localStorage.removeItem('oiai_voucher');
-        renderCart();
-        showCartMainView();
-      });
     }
 
     saveCart();
@@ -643,23 +485,8 @@ export function initializeOiAI() {
     clearTimeout(showAnnouncement.timer);
     showAnnouncement.timer = setTimeout(() => $('#announcement-toast').classList.remove('show'), 2800);
   }
-  function showCartMainView() {
-    const mainView = $('#cart-view-main');
-    const vouchersView = $('#cart-view-vouchers');
-    if (mainView) mainView.style.display = 'block';
-    if (vouchersView) vouchersView.style.display = 'none';
-  }
-
-  function showCartVouchersView() {
-    const mainView = $('#cart-view-main');
-    const vouchersView = $('#cart-view-vouchers');
-    if (mainView) mainView.style.display = 'none';
-    if (vouchersView) vouchersView.style.display = 'block';
-  }
-
   function openCart() {
     closeMobileNav();
-    showCartMainView();
     $('#cart-drawer').classList.add('open');
     $('#drawer-backdrop').classList.add('open');
     $('#cart-drawer').setAttribute('aria-hidden', 'false');
@@ -671,7 +498,6 @@ export function initializeOiAI() {
     $('#drawer-backdrop').classList.remove('open');
     $('#cart-drawer').setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
-    showCartMainView();
   }
   // Product Detail + UPI Checkout Modal
   let qvActiveProduct = null;
@@ -1345,17 +1171,91 @@ export function initializeOiAI() {
   $('#continue-shopping').addEventListener('click', () => { closeCart(); $('#shop').scrollIntoView({ behavior: 'smooth' }); });
   $('#toast-view').addEventListener('click', () => { $('#toast').classList.remove('show'); openCart(); });
 
-  const topVoucherOpenBtn = $('#cart-top-voucher-open-btn');
-  if (topVoucherOpenBtn) topVoucherOpenBtn.addEventListener('click', showCartVouchersView);
+  const couponInput = $('#cart-coupon-input');
+  const couponApplyBtn = $('#cart-coupon-apply');
+  const couponRemoveBtn = $('#cart-coupon-remove');
+  const couponMsgEl = $('#cart-coupon-msg');
 
-  const voucherOpenBtn = $('#cart-voucher-open-btn');
-  if (voucherOpenBtn) voucherOpenBtn.addEventListener('click', showCartVouchersView);
+  async function applyBagCoupon() {
+    if (!couponInput) return;
+    const rawCode = String(couponInput.value || '').trim().toUpperCase();
+    if (!rawCode) {
+      if (couponMsgEl) {
+        couponMsgEl.textContent = 'Please enter your coupon code first.';
+        couponMsgEl.className = 'cart-coupon-msg is-error';
+      }
+      return;
+    }
 
-  const vouchersBackBtn = $('#cart-vouchers-back-btn');
-  if (vouchersBackBtn) vouchersBackBtn.addEventListener('click', showCartMainView);
+    if (couponApplyBtn) {
+      couponApplyBtn.disabled = true;
+      couponApplyBtn.textContent = 'Checking…';
+    }
+    if (couponMsgEl) {
+      couponMsgEl.textContent = '';
+      couponMsgEl.className = 'cart-coupon-msg';
+    }
 
-  const vouchersDoneBtn = $('#cart-vouchers-done-btn');
-  if (vouchersDoneBtn) vouchersDoneBtn.addEventListener('click', showCartMainView);
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: rawCode, subtotal: getCartTotals() }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.valid) {
+        if (couponMsgEl) {
+          couponMsgEl.textContent = data?.message || 'Invalid coupon code.';
+          couponMsgEl.className = 'cart-coupon-msg is-error';
+        }
+        return;
+      }
+
+      localStorage.setItem(
+        'oiai_coupon',
+        JSON.stringify({ code: data.code, discountPercent: data.discountPercent || 20 })
+      );
+      couponInput.value = '';
+      if (couponMsgEl) {
+        couponMsgEl.textContent = data.message || `${data.code} applied — 20% OFF!`;
+        couponMsgEl.className = 'cart-coupon-msg is-success';
+      }
+      renderCart();
+    } catch {
+      if (couponMsgEl) {
+        couponMsgEl.textContent = 'Could not verify coupon right now. Please try again.';
+        couponMsgEl.className = 'cart-coupon-msg is-error';
+      }
+    } finally {
+      if (couponApplyBtn) {
+        couponApplyBtn.disabled = false;
+        couponApplyBtn.textContent = 'Apply';
+      }
+    }
+  }
+
+  if (couponApplyBtn) {
+    couponApplyBtn.addEventListener('click', applyBagCoupon);
+  }
+  if (couponInput) {
+    couponInput.addEventListener('keydown', (e: any) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyBagCoupon();
+      }
+    });
+  }
+  if (couponRemoveBtn) {
+    couponRemoveBtn.addEventListener('click', () => {
+      localStorage.removeItem('oiai_coupon');
+      if (couponMsgEl) {
+        couponMsgEl.textContent = '';
+        couponMsgEl.className = 'cart-coupon-msg';
+      }
+      renderCart();
+      if (couponInput) couponInput.focus();
+    });
+  }
   window.addEventListener('oiai_voucher_updated', () => {
     renderCart();
   });
@@ -1386,47 +1286,30 @@ export function initializeOiAI() {
     if (!items.length) return;
     const subtotal = getCartTotals();
 
-    let appliedVoucher = null;
+    let appliedCoupon: { code: string; discountPercent: number } | null = null;
     try {
-      const stored = localStorage.getItem('oiai_voucher');
-      if (stored) appliedVoucher = JSON.parse(stored);
+      const stored = localStorage.getItem('oiai_coupon');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed.code === 'string' && parsed.code.trim()) {
+          appliedCoupon = {
+            code: parsed.code.trim().toUpperCase(),
+            discountPercent: Number(parsed.discountPercent) || 20,
+          };
+        }
+      }
     } catch {}
 
     let discount = 0;
-    let voucherText = '';
-    if (appliedVoucher && appliedVoucher.isActive && subtotal >= appliedVoucher.minOrderAmount) {
-      if (appliedVoucher.discountType === 'percentage') {
-        discount = Math.round((subtotal * appliedVoucher.discountValue) / 100);
-        if (appliedVoucher.maxDiscount && discount > appliedVoucher.maxDiscount) {
-          discount = appliedVoucher.maxDiscount;
-        }
-      } else {
-        discount = Math.min(appliedVoucher.discountValue, subtotal);
-      }
-      voucherText = `\nVoucher Applied: ${appliedVoucher.code} (-₹${discount})`;
+    let couponText = '';
+    if (appliedCoupon && subtotal > 0) {
+      discount = Math.round((subtotal * appliedCoupon.discountPercent) / 100);
+      couponText = `\nCoupon Applied: ${appliedCoupon.code} (${appliedCoupon.discountPercent}% OFF · -${money(discount)})`;
     }
-
-    let customerInfo = '';
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
-          const val = JSON.parse(localStorage.getItem(k) || '{}');
-          if (val?.user) {
-            const email = val.user.email || '';
-            const name = val.user.user_metadata?.full_name || val.user.email?.split('@')[0] || '';
-            if (email) {
-              customerInfo = `\nCustomer: ${name} (${email})`;
-            }
-          }
-          break;
-        }
-      }
-    } catch {}
 
     const total = Math.max(0, subtotal - discount);
     const orderLines = items.map(it => `• ${it.qty}x ${it.product.name} (Box of ${it.pieces} pieces) - ${money(it.unitPrice * it.qty)}`).join('\n');
-    const message = `Hi Laxmi! I'd love to place an order from OiAI Chocolates:${customerInfo}\n\n${orderLines}\n\nSubtotal: ${money(subtotal)}${voucherText}\nTotal: ${money(total)}\n\nPlease let me know how to coordinate payment and delivery in Hyderabad!`;
+    const message = `Hi Laxmi! I'd love to place an order from OiAI Chocolates:\n\n${orderLines}\n\nSubtotal: ${money(subtotal)}${couponText}\nTotal: ${money(total)}\n\nPlease let me know how to coordinate payment and delivery in Hyderabad!`;
 
     const waUrl = `https://wa.me/916303648554?text=${encodeURIComponent(message)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');

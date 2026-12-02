@@ -1,389 +1,648 @@
-/* OiAI Vouchers Page Styling */
+/* OiAI Cinematic Golden Coupon Page (/voucher) */
 
-.voucher-page {
+.coupon-stage {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   background:
-    radial-gradient(circle at 50% 10%, rgba(35, 22, 16, 0.95) 0%, rgba(18, 12, 9, 0.98) 100%),
-    #120c09;
-  color: #f6f0e6;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 32px 16px 80px;
+    radial-gradient(ellipse 80% 55% at 50% 12%, rgba(92, 42, 18, 0.45) 0%, rgba(28, 12, 6, 0.94) 58%, #0e0503 100%),
+    #0e0503;
+  color: #fbf3e2;
+  font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: 24px 16px 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow-x: hidden;
+  selection-background-color: #ddb778;
 }
 
-.voucher-container {
+.coupon-stage ::selection {
+  background: rgba(221, 183, 120, 0.35);
+  color: #fffaf0;
+}
+
+/* Warm atmospheric spotlight & floating ambient dust */
+.coupon-stage-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(221, 183, 120, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 82% 72%, rgba(164, 92, 44, 0.09) 0%, transparent 48%);
+  z-index: 0;
+}
+
+.coupon-shell {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 440px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  align-items: center;
+  gap: 22px;
 }
 
-.voucher-top-nav {
+/* Top Navigation */
+.coupon-topbar {
+  width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: 100%;
-  margin-bottom: 6px;
+  padding: 4px 2px;
 }
 
-.voucher-back-link {
+.coupon-nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: #ad9a89;
+  gap: 7px;
+  color: #d6bc98;
   font-size: 13px;
+  font-weight: 600;
   text-decoration: none;
-  transition: color 0.2s ease;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(221, 183, 120, 0.18);
+  background: rgba(34, 15, 8, 0.55);
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
 
-.voucher-back-link:hover {
-  color: #dfc58b;
+.coupon-nav-link:hover {
+  color: #fbf3e2;
+  border-color: rgba(221, 183, 120, 0.52);
+  background: rgba(54, 24, 12, 0.78);
 }
 
-.voucher-main-title {
-  font-size: clamp(24px, 5vw, 28px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.coupon-nav-bag {
+  color: #f3d9a4;
+  border-color: rgba(221, 183, 120, 0.32);
 }
 
-/* Summary Card */
-.voucher-summary-card {
-  background: #1e1e1e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 20px 22px;
+/* Header Copy */
+.coupon-header {
+  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.voucher-summary-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.voucher-claim-all-btn {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(198, 161, 91, 0.15);
-  border: 1px solid #c6a15b;
-  color: #dfc58b;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 5px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.voucher-claim-all-btn:hover {
-  background: #c6a15b;
-  color: #120c09;
+.coupon-heading {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(32px, 8vw, 42px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #fbf3e2;
+  margin: 0;
 }
 
-.voucher-claim-all-btn.is-all-claimed {
-  background: rgba(0, 200, 83, 0.15);
-  border-color: #00c853;
-  color: #00e676;
+.coupon-heading em {
+  font-style: italic;
+  color: #e7c687;
 }
 
-.voucher-section-header {
+.coupon-subheading {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #cbb290;
+  max-width: 34ch;
+}
+
+/* Cinematic Ticket Stage */
+.coupon-ticket-perspective {
+  width: 100%;
+  perspective: 1100px;
+}
+
+.coupon-ticket {
+  position: relative;
+  width: 100%;
+  border-radius: 26px;
+  background: linear-gradient(155deg, #32160b 0%, #190a05 48%, #281108 100%);
+  border: 1.5px solid rgba(221, 183, 120, 0.52);
+  box-shadow:
+    0 32px 64px rgba(0, 0, 0, 0.62),
+    0 8px 24px rgba(10, 4, 2, 0.55),
+    inset 0 1px 0 rgba(247, 228, 188, 0.28);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  animation: couponReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes couponReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Sweeping golden foil light sheen */
+.coupon-ticket-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(247, 228, 188, 0.14) 48%,
+    rgba(247, 228, 188, 0.04) 54%,
+    transparent 62%
+  );
+  pointer-events: none;
+  transform: translateX(-65%);
+  animation: foilSweep 4.8s ease-in-out 0.6s infinite;
+}
+
+@keyframes foilSweep {
+  0%, 100% {
+    transform: translateX(-65%);
+  }
+  42%, 58% {
+    transform: translateX(65%);
+  }
+}
+
+/* Inner fine gold border frame */
+.coupon-ticket-frame {
+  position: relative;
+  margin: 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(221, 183, 120, 0.32);
+  overflow: visible;
+}
+
+.coupon-ticket-upper {
+  padding: 22px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.coupon-ticket-meta {
+  width: 100%;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin: 8px 0 0;
-}
-
-.voucher-claimed-counter {
-  font-size: 12px;
-  color: #ad9a89;
-  font-weight: 600;
-}
-
-.voucher-badge-claimed {
-  background: rgba(198, 161, 91, 0.16);
-  color: #dfc58b;
-  border: 1px solid rgba(198, 161, 91, 0.35);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.voucher-card-actions {
-  display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(221, 183, 120, 0.18);
 }
 
-.voucher-individual-claim-btn {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  background: transparent;
-  border: 1px solid rgba(198, 161, 91, 0.4);
-  color: #dfc58b;
-}
-
-.voucher-individual-claim-btn:hover {
-  background: rgba(198, 161, 91, 0.2);
-  border-color: #dfc58b;
-}
-
-.voucher-individual-claim-btn.is-claimed {
-  background: rgba(0, 200, 83, 0.15);
-  border-color: #00c853;
-  color: #00e676;
-}
-
-.voucher-ok-btn {
-  background: linear-gradient(135deg, #00c853 0%, #009624 100%) !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 14px rgba(0, 200, 83, 0.3);
-}
-
-.voucher-ok-btn:hover {
-  background: linear-gradient(135deg, #00e676 0%, #00a82b 100%) !important;
-  transform: translateY(-1px);
-}
-
-.voucher-summary-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffffff;
-  margin: 0;
-}
-
-.voucher-summary-row {
-  display: flex;
-  justify-content: space-between;
+.coupon-brand-lock {
+  display: inline-flex;
   align-items: center;
-  margin-top: 4px;
+  gap: 10px;
+  text-align: left;
 }
 
-.voucher-summary-label {
-  font-size: 14px;
-  color: #8e8e93;
-}
-
-.voucher-summary-count {
-  font-size: 20px;
+.coupon-seal {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(221, 183, 120, 0.12);
+  border: 1.5px solid rgba(221, 183, 120, 0.65);
+  display: grid;
+  place-items: center;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 15px;
   font-weight: 700;
-  color: #00c853;
+  color: #f7e4bc;
+  flex-shrink: 0;
 }
 
-.voucher-summary-desc {
-  font-size: 13px;
-  color: #8e8e93;
-  margin: 2px 0 0;
-}
-
-/* Section Header */
-.voucher-section-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #ffffff;
-  margin: 8px 0 0;
-}
-
-/* Voucher Cards List */
-.voucher-list {
+.coupon-brand-text {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  line-height: 1.15;
 }
 
-.voucher-card {
-  background: #181412;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  padding: 20px;
+.coupon-brand-text strong {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #f7e4bc;
+  white-space: nowrap;
+}
+
+.coupon-brand-text span {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: rgba(221, 183, 120, 0.78);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.coupon-serial-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  color: #f3d9a4;
+  background: rgba(221, 183, 120, 0.13);
+  border: 1px solid rgba(221, 183, 120, 0.42);
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Dramatic 20% OFF Hero */
+.coupon-offer-hero {
+  padding: 24px 0 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transition: all 0.22s ease;
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-}
-
-.voucher-card:hover {
-  border-color: rgba(198, 161, 91, 0.4);
-  transform: translateY(-1.5px);
-}
-
-/* Selected state matching user uploaded screenshot */
-.voucher-card.is-selected {
-  border: 1.5px solid #00c853 !important;
-  background: #141a15;
-  box-shadow: 0 0 20px rgba(0, 200, 83, 0.15);
-}
-
-.voucher-card-top {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
 }
 
-.voucher-code {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #ffffff;
-}
-
-.voucher-badge-available {
-  background: rgba(0, 200, 83, 0.14);
-  color: #00e676;
-  border: 1px solid rgba(0, 200, 83, 0.35);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  text-transform: capitalize;
-}
-
-.voucher-discount-text {
-  font-size: 28px;
-  font-weight: 800;
+.coupon-offer-value {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(58px, 16vw, 76px);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 0.94;
   letter-spacing: -0.02em;
+  color: #fbf0d4;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.coupon-offer-rule {
+  width: 72px;
+  height: 1px;
+  background: rgba(221, 183, 120, 0.45);
+  margin: 14px 0 12px;
+}
+
+.coupon-offer-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f2e2c6;
+}
+
+.coupon-offer-fine {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: rgba(221, 183, 120, 0.8);
+}
+
+.coupon-signature {
+  margin-top: 14px;
+  font-family: "Caveat", cursive;
+  font-size: 21px;
+  color: #ddb778;
   line-height: 1;
 }
 
-.voucher-discount-green {
-  color: #00c853;
+/* Perforation & Side Cutouts */
+.coupon-tear-seam {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  margin: 0 -13px;
 }
 
-.voucher-discount-white {
-  color: #ffffff;
+.coupon-tear-line {
+  width: 100%;
+  border-top: 1.5px dashed rgba(221, 183, 120, 0.42);
+  margin: 0 22px;
 }
 
-.voucher-terms {
-  font-size: 13px;
-  color: #8e8e93;
-  line-height: 1.4;
+.coupon-notch {
+  position: absolute;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #130704;
+  border: 1.5px solid rgba(221, 183, 120, 0.46);
+  transform: translateY(-50%);
 }
 
-.voucher-action-btn {
-  align-self: flex-start;
-  padding: 6px 14px;
-  border-radius: 999px;
+.coupon-notch-left {
+  left: -13px;
+}
+
+.coupon-notch-right {
+  right: -13px;
+}
+
+/* Lower Stub: Code Plaque */
+.coupon-ticket-stub {
+  background: rgba(11, 4, 2, 0.38);
+  padding: 18px 22px 22px;
+  border-radius: 0 0 17px 17px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.coupon-code-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(221, 183, 120, 0.82);
+}
+
+.coupon-code-plaque {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px 11px 16px;
+  border-radius: 14px;
+  background: rgba(12, 5, 3, 0.82);
+  border: 1.5px solid rgba(221, 183, 120, 0.65);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.coupon-code-value {
+  font-family: "Manrope", ui-monospace, SFMono-Regular, monospace;
+  font-size: clamp(16.5px, 4.7vw, 23px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: #fbf3e2;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.coupon-inline-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(221, 183, 120, 0.45);
+  background: rgba(221, 183, 120, 0.14);
+  color: #f7e4bc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.coupon-inline-copy:hover {
+  background: #ddb778;
+  color: #190a05;
+  border-color: #ddb778;
+}
+
+.coupon-inline-copy.is-copied {
+  background: rgba(74, 189, 118, 0.2);
+  border-color: #4abd76;
+  color: #9bf0b9;
+}
+
+.coupon-stub-hint {
+  margin: 0;
+  font-size: 12px;
+  color: #bca382;
+  text-align: center;
+}
+
+.coupon-redeemed-banner {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(217, 83, 79, 0.16);
+  border: 1px solid rgba(217, 83, 79, 0.42);
+  color: #f6b2af;
   font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  border: 1px solid transparent;
+  text-align: center;
 }
 
-.voucher-action-btn.btn-selected {
-  background: rgba(0, 200, 83, 0.18);
-  border-color: #00c853;
-  color: #00e676;
-}
-
-.voucher-action-btn.btn-select {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #e0e0e0;
-}
-
-.voucher-action-btn.btn-select:hover {
-  background: #c6a15b;
-  border-color: #c6a15b;
-  color: #120c09;
-}
-
-/* Bottom Action Bar */
-.voucher-bottom-actions {
-  margin-top: 12px;
+/* Primary Action Buttons */
+.coupon-actions {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 100%;
+  gap: 11px;
 }
 
-.voucher-cta-primary {
+.coupon-btn-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 10px;
+}
+
+.coupon-btn-primary {
   width: 100%;
-  height: 48px;
-  background: linear-gradient(135deg, #dfc58b 0%, #c6a15b 100%);
-  color: #120c09;
+  height: 52px;
   border: none;
-  border-radius: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #e7c687 0%, #c89b52 100%);
+  color: #1c0b05;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+.coupon-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+}
+
+.coupon-btn-primary:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.coupon-btn-secondary {
+  width: 100%;
+  height: 52px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(221, 183, 120, 0.42);
+  background: rgba(34, 15, 8, 0.72);
+  color: #f7e4bc;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-  text-decoration: none;
+  gap: 7px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.voucher-cta-primary:hover {
-  background: linear-gradient(135deg, #eed8a5 0%, #d4ae65 100%);
-  transform: translateY(-1px);
+.coupon-btn-secondary:hover {
+  background: rgba(221, 183, 120, 0.16);
+  border-color: #ddb778;
 }
 
-.voucher-cta-secondary {
+.coupon-btn-secondary.is-copied {
+  border-color: #4abd76;
+  color: #9bf0b9;
+  background: rgba(74, 189, 118, 0.14);
+}
+
+.coupon-shop-cta {
   width: 100%;
-  height: 44px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f6f0e6;
-  border-radius: 10px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid rgba(221, 183, 120, 0.24);
+  background: rgba(255, 250, 240, 0.04);
+  color: #e6cfa6;
   font-size: 13.5px;
   font-weight: 600;
-  cursor: pointer;
-  display: flex;
+  text-decoration: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all 0.2s ease;
-  text-decoration: none;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.voucher-cta-secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #dfc58b;
+.coupon-shop-cta:hover {
+  background: rgba(221, 183, 120, 0.12);
+  border-color: rgba(221, 183, 120, 0.5);
+  color: #fbf3e2;
 }
 
-.voucher-loading {
+/* Status Toast & Pool Counter */
+.coupon-feedback-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #9bf0b9;
+  text-align: center;
+  min-height: 18px;
+}
+
+.coupon-pool-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #ad9473;
+  font-variant-numeric: tabular-nums;
+}
+
+.coupon-pool-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ddb778;
+  box-shadow: 0 0 8px rgba(221, 183, 120, 0.7);
+}
+
+/* Loading & Sold Out states */
+.coupon-state-card {
+  width: 100%;
+  padding: 44px 24px;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #2d140a 0%, #170904 100%);
+  border: 1px solid rgba(221, 183, 120, 0.35);
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 60px 0;
-  color: #ad9a89;
-  font-size: 14px;
+  gap: 14px;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
 }
 
-.voucher-spinner {
-  width: 26px;
-  height: 26px;
-  border: 3px solid rgba(198, 161, 91, 0.2);
-  border-top-color: #c6a15b;
+.coupon-spinner {
+  width: 34px;
+  height: 34px;
+  border: 2.5px solid rgba(221, 183, 120, 0.22);
+  border-top-color: #ddb778;
   border-radius: 50%;
-  animation: authSpin 0.75s linear infinite;
+  animation: couponSpin 0.8s linear infinite;
+}
+
+@keyframes couponSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.coupon-state-title {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 28px;
+  font-weight: 600;
+  color: #fbf3e2;
+}
+
+.coupon-state-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #cbb290;
+  max-width: 32ch;
+}
+
+@media (max-width: 420px) {
+  .coupon-ticket-upper {
+    padding: 18px 14px 20px;
+  }
+
+  .coupon-ticket-stub {
+    padding: 16px 14px 20px;
+  }
+
+  .coupon-brand-lock {
+    gap: 7px;
+  }
+
+  .coupon-seal {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+
+  .coupon-brand-text strong {
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .coupon-brand-text span {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .coupon-serial-pill {
+    font-size: 9.5px;
+    padding: 4px 8px;
+    letter-spacing: 0.03em;
+  }
+}
+
+@media (max-width: 360px) {
+  .coupon-btn-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coupon-ticket,
+  .coupon-ticket-sheen,
+  .coupon-spinner {
+    animation: none !important;
+  }
+  .coupon-ticket {
+    transition: none !important;
+  }
 }

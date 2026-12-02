@@ -1,400 +1,353 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { DEFAULT_VOUCHERS, type Voucher } from "@/lib/vouchers";
-import { ShoppingBag, ArrowLeft, Check, Sparkles, CheckCheck } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, ShoppingBag, Sparkles } from "lucide-react";
+import { formatCouponSerial, TOTAL_COUPONS } from "@/lib/coupons-500";
+import { saveCouponImageToGallery } from "@/lib/coupon-canvas";
 import "@/app/voucher.css";
 
-export default function VoucherPage() {
-  const router = useRouter();
-  const [authChecking, setAuthChecking] = useState(true);
-  const [currentUser, setCurrentUser] = useState<{ email?: string; user_metadata?: { full_name?: string } } | null>(null);
-  const [vouchers, setVouchers] = useState<Voucher[]>(DEFAULT_VOUCHERS);
-  const [claimedCodes, setClaimedCodes] = useState<string[]>([]);
-  const [selectedVoucher, setSelectedVoucher] = useState<Voucher | null>(null);
+interface IssuedCoupon {
+  serial: number;
+  code: string;
+  discountPercent: number;
+  status?: "available" | "claimed" | "redeemed";
+  claimedAt?: string;
+}
 
-  // 1. Auth Gate: Redirect to /signup?redirect=/voucher if not signed in
+const STORAGE_KEY = "oiai_my_coupon";
+
+async function copyCodeToClipboard(code: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(code);
+      return true;
+    } catch {
+      // Fall back below
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = code;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export default function VoucherPage() {
+  const [loading, setLoading] = useState(true);
+  const [soldOut, setSoldOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState<IssuedCoupon | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState<string>("");
+
+  const ticketRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     let mounted = true;
 
-    async function checkAuth() {
-      const user = await getCurrentUser();
-      if (!mounted) return;
-
-      if (!user) {
-        router.push("/signup?redirect=/voucher");
-        return;
+    async function claimOrLoadToken() {
+      let existingCode: string | undefined;
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed?.code && typeof parsed.code === "string") {
+            existingCode = parsed.code;
+          }
+        }
+      } catch {
+        // Ignore corrupt localStorage
       }
 
-      setCurrentUser(user);
-      setAuthChecking(false);
+      try {
+        const res = await fetch("/api/coupons/issue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(existingCode ? { existingCode } : {}),
+        });
+        const data = await res.json();
+        if (!mounted) return;
+
+        if (data?.soldOut) {
+          setSoldOut(true);
+          setRemaining(0);
+          setLoading(false);
+          return;
+        }
+
+        if (!res.ok || !data?.coupon) {
+          setError(data?.error || "Could not unlock your coupon pass right now.");
+          setLoading(false);
+          return;
+        }
+
+        const issued: IssuedCoupon = {
+          serial: data.coupon.serial,
+          code: data.coupon.code,
+          discountPercent: data.coupon.discountPercent || 20,
+          status: data.coupon.status,
+          claimedAt: data.coupon.claimedAt,
+        };
+
+        setCoupon(issued);
+        setRemaining(typeof data.remaining === "number" ? data.remaining : null);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(issued));
+        } catch {
+          // Ignore storage quota errors
+        }
+        setLoading(false);
+      } catch {
+        if (!mounted) return;
+        setError("Network hiccup while issuing your golden pass. Please refresh.");
+        setLoading(false);
+      }
     }
 
-    checkAuth();
+    claimOrLoadToken();
 
     return () => {
       mounted = false;
     };
-  }, [router]);
+  }, []);
 
-  // 2. Load vouchers from API and load persisted claimed/selected vouchers
-  useEffect(() => {
-    if (authChecking) return;
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse" || !ticketRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = ticketRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    ticketRef.current.style.transform = `rotateY(${x * 8}deg) rotateX(${-y * 6}deg)`;
+  }
 
-    // Load active vouchers from API
-    fetch("/api/vouchers")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data.vouchers)) {
-          setVouchers(data.vouchers);
-          // If the previously selected voucher is no longer in available vouchers, clear it
-          const storedV = localStorage.getItem("oiai_voucher");
-          if (storedV) {
-            try {
-              const parsedV = JSON.parse(storedV);
-              if (parsedV?.code && !data.vouchers.some((v: Voucher) => v.code === parsedV.code)) {
-                setSelectedVoucher(null);
-                localStorage.removeItem("oiai_voucher");
-              }
-            } catch {
-              // ignore
-            }
-          }
-        }
-      })
-      .catch(() => {
-        // network error
+  function handlePointerLeave() {
+    if (!ticketRef.current) return;
+    ticketRef.current.style.transform = "rotateY(0deg) rotateX(0deg)";
+  }
+
+  async function handleCopy() {
+    if (!coupon) return;
+    const ok = await copyCodeToClipboard(coupon.code);
+    if (ok) {
+      setCopied(true);
+      setFeedbackMsg(`Code ${coupon.code} copied — paste it in your bag for 20% OFF.`);
+      window.setTimeout(() => setCopied(false), 2400);
+    } else {
+      setFeedbackMsg(`Select and copy your code: ${coupon.code}`);
+    }
+  }
+
+  async function handleDownload() {
+    if (!coupon || downloading) return;
+    setDownloading(true);
+    setFeedbackMsg("");
+    try {
+      const outcome = await saveCouponImageToGallery({
+        code: coupon.code,
+        serial: coupon.serial,
+        discountPercent: coupon.discountPercent,
       });
-
-    // Load claimed voucher codes from localStorage
-    try {
-      const storedClaimed = localStorage.getItem("oiai_claimed_vouchers");
-      if (storedClaimed) {
-        const parsed = JSON.parse(storedClaimed);
-        if (Array.isArray(parsed)) {
-          setClaimedCodes(parsed);
-        }
-      }
+      setFeedbackMsg(
+        outcome === "shared"
+          ? "Tap 'Save Image' to keep your golden pass in Photos."
+          : "Golden coupon saved to your Downloads / Gallery."
+      );
     } catch {
-      // ignore
-    }
-
-    // Check localStorage for previously selected voucher
-    try {
-      const stored = localStorage.getItem("oiai_voucher");
-      if (stored) {
-        const parsed = JSON.parse(stored) as Voucher;
-        setSelectedVoucher(parsed);
-      }
-    } catch {
-      // ignore
-    }
-  }, [authChecking]);
-
-  // Handle claiming / unclaiming individual voucher
-  function handleToggleClaim(voucher: Voucher, e?: React.MouseEvent) {
-    if (e) e.stopPropagation();
-
-    const code = voucher.code;
-    const isClaimed = claimedCodes.includes(code);
-
-    let nextClaimed: string[];
-    if (isClaimed) {
-      nextClaimed = claimedCodes.filter((c) => c !== code);
-      // If we unclaimed the currently selected voucher, clear it
-      if (selectedVoucher?.code === code) {
-        setSelectedVoucher(null);
-        localStorage.removeItem("oiai_voucher");
-      }
-    } else {
-      nextClaimed = [...claimedCodes, code];
-      // Auto-select if none selected yet
-      if (!selectedVoucher) {
-        setSelectedVoucher(voucher);
-        localStorage.setItem("oiai_voucher", JSON.stringify(voucher));
-      }
-    }
-
-    setClaimedCodes(nextClaimed);
-    localStorage.setItem("oiai_claimed_vouchers", JSON.stringify(nextClaimed));
-    window.dispatchEvent(new Event("oiai_voucher_updated"));
-
-    // Sync claim to backend for Admin Scratch-Off panel
-    if (!isClaimed && currentUser?.email) {
-      fetch("/api/vouchers/claims", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerEmail: currentUser.email,
-          customerName: currentUser.user_metadata?.full_name || currentUser.email.split("@")[0],
-          voucherCode: voucher.code,
-          discountSummary:
-            voucher.discountType === "percentage"
-              ? `${voucher.discountValue}% OFF (Min order ₹${voucher.minOrderAmount})`
-              : `₹${voucher.discountValue} OFF (Min order ₹${voucher.minOrderAmount})`,
-        }),
-      }).catch(() => {});
+      setFeedbackMsg("Could not export the image right now. You can screenshot or copy the code above.");
+    } finally {
+      setDownloading(false);
     }
   }
-
-  // Handle "Claim All"
-  function handleClaimAll() {
-    const allActiveCodes = vouchers.filter((v) => v.isActive).map((v) => v.code);
-    setClaimedCodes(allActiveCodes);
-    localStorage.setItem("oiai_claimed_vouchers", JSON.stringify(allActiveCodes));
-
-    // Sync all claims to backend
-    if (currentUser?.email) {
-      vouchers
-        .filter((v) => v.isActive)
-        .forEach((v) => {
-          fetch("/api/vouchers/claims", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              customerEmail: currentUser.email,
-              customerName: currentUser.user_metadata?.full_name || currentUser.email?.split("@")[0],
-              voucherCode: v.code,
-              discountSummary:
-                v.discountType === "percentage"
-                  ? `${v.discountValue}% OFF (Min order ₹${v.minOrderAmount})`
-                  : `₹${v.discountValue} OFF (Min order ₹${v.minOrderAmount})`,
-            }),
-          }).catch(() => {});
-        });
-    }
-
-    // If none selected, select the first active voucher
-    if (!selectedVoucher && vouchers.length > 0) {
-      const first = vouchers.find((v) => v.isActive) || vouchers[0] || null;
-      if (first) {
-        setSelectedVoucher(first);
-        localStorage.setItem("oiai_voucher", JSON.stringify(first));
-      }
-    }
-
-    window.dispatchEvent(new Event("oiai_voucher_updated"));
-  }
-
-  // Handle selecting voucher as active for cart
-  function handleSelectVoucher(voucher: Voucher) {
-    // If not claimed yet, claim it automatically
-    if (!claimedCodes.includes(voucher.code)) {
-      const nextClaimed = [...claimedCodes, voucher.code];
-      setClaimedCodes(nextClaimed);
-      localStorage.setItem("oiai_claimed_vouchers", JSON.stringify(nextClaimed));
-    }
-
-    if (selectedVoucher?.code === voucher.code) {
-      // Deselect
-      setSelectedVoucher(null);
-      localStorage.removeItem("oiai_voucher");
-    } else {
-      // Select
-      setSelectedVoucher(voucher);
-      localStorage.setItem("oiai_voucher", JSON.stringify(voucher));
-    }
-
-    window.dispatchEvent(new Event("oiai_voucher_updated"));
-  }
-
-  // Handle "OK" - Continue to Store / Bag
-  function handleContinueToStore() {
-    // Make sure claimed vouchers are persisted
-    localStorage.setItem("oiai_claimed_vouchers", JSON.stringify(claimedCodes));
-    if (selectedVoucher) {
-      localStorage.setItem("oiai_voucher", JSON.stringify(selectedVoucher));
-    }
-    window.dispatchEvent(new Event("oiai_voucher_updated"));
-    router.push("/?openCart=true");
-  }
-
-  if (authChecking) {
-    return (
-      <div className="voucher-page">
-        <div className="voucher-loading">
-          <div className="voucher-spinner" />
-          <span>Verifying your sweet account...</span>
-        </div>
-      </div>
-    );
-  }
-
-  const activeVouchers = vouchers.filter((v) => v.isActive);
-  const availableCount = activeVouchers.length;
-  const allClaimed = activeVouchers.length > 0 && activeVouchers.every((v) => claimedCodes.includes(v.code));
 
   return (
-    <div className="voucher-page">
-      <div className="voucher-container">
-        {/* Navigation Bar */}
-        <div className="voucher-top-nav">
-          <Link href="/" className="voucher-back-link">
-            <ArrowLeft size={16} />
+    <main className="coupon-stage">
+      <div className="coupon-stage-glow" aria-hidden="true" />
+
+      <div className="coupon-shell">
+        <nav className="coupon-topbar" aria-label="Voucher navigation">
+          <Link href="/" className="coupon-nav-link">
+            <ArrowLeft size={15} />
             <span>Store</span>
           </Link>
 
-          <Link href="/?openCart=true" className="voucher-back-link" style={{ color: "#dfc58b" }}>
+          <Link href="/?openCart=true" className="coupon-nav-link coupon-nav-bag">
             <ShoppingBag size={15} />
-            <span>Bag</span>
+            <span>Open Bag</span>
           </Link>
-        </div>
+        </nav>
 
-        {/* Main Title */}
-        <h1 className="voucher-main-title">
-          <span>Choose your chocolates</span>
-          <span>🍫</span>
-        </h1>
+        <header className="coupon-header">
+          <h1 className="coupon-heading">
+            Your Golden <em>Chocolate Pass</em>
+          </h1>
+          <p className="coupon-subheading">
+            Save this numbered coupon to your gallery or copy the code straight into your bag for 20% off.
+          </p>
+        </header>
 
-        {/* Summary Card */}
-        <div className="voucher-summary-card">
-          <div className="voucher-summary-header-row">
-            <h2 className="voucher-summary-title">Your available vouchers</h2>
+        {loading ? (
+          <section className="coupon-state-card" aria-busy="true">
+            <div className="coupon-spinner" />
+            <h2 className="coupon-state-title">Unwrapping your pass…</h2>
+            <p className="coupon-state-desc">
+              Reserving a unique numbered token from our 500 small-batch chocolate coupons.
+            </p>
+          </section>
+        ) : soldOut ? (
+          <section className="coupon-state-card">
+            <Sparkles size={28} color="#ddb778" />
+            <h2 className="coupon-state-title">All 500 Passes Claimed</h2>
+            <p className="coupon-state-desc">
+              Every single golden pass from this batch has found a home. Our handmade chocolates are still fresh and waiting in the store.
+            </p>
+            <Link href="/" className="coupon-btn-primary" style={{ textDecoration: "none", marginTop: 8 }}>
+              <ShoppingBag size={16} />
+              <span>Browse Chocolates</span>
+            </Link>
+          </section>
+        ) : error || !coupon ? (
+          <section className="coupon-state-card">
+            <h2 className="coupon-state-title">One Second…</h2>
+            <p className="coupon-state-desc">{error || "We could not load your pass right now."}</p>
             <button
               type="button"
-              className={`voucher-claim-all-btn ${allClaimed ? "is-all-claimed" : ""}`}
-              onClick={handleClaimAll}
+              className="coupon-btn-primary"
+              onClick={() => window.location.reload()}
+              style={{ marginTop: 8 }}
             >
-              {allClaimed ? (
-                <>
-                  <CheckCheck size={14} />
-                  <span>All Claimed</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles size={14} />
-                  <span>Claim All</span>
-                </>
-              )}
+              Try Again
             </button>
-          </div>
+          </section>
+        ) : (
+          <>
+            <div
+              className="coupon-ticket-perspective"
+              onPointerMove={handlePointerMove}
+              onPointerLeave={handlePointerLeave}
+            >
+              <article className="coupon-ticket" ref={ticketRef} aria-label={`OiAI 20% OFF Coupon ${coupon.code}`}>
+                <div className="coupon-ticket-sheen" aria-hidden="true" />
 
-          <div className="voucher-summary-row">
-            <span className="voucher-summary-label">Available vouchers</span>
-            <span className="voucher-summary-count">{availableCount}</span>
-          </div>
-          <p className="voucher-summary-desc">You can select one voucher for this order.</p>
-        </div>
+                <div className="coupon-ticket-frame">
+                  <div className="coupon-ticket-upper">
+                    <div className="coupon-ticket-meta">
+                      <div className="coupon-brand-lock">
+                        <span className="coupon-seal" aria-hidden="true">OiAI</span>
+                        <div className="coupon-brand-text">
+                          <strong>OOPS! I ATE IT.</strong>
+                          <span>HANDMADE CHOCOLATES</span>
+                        </div>
+                      </div>
 
-        {/* Section Title */}
-        <div className="voucher-section-header">
-          <h2 className="voucher-section-title">Select a voucher</h2>
-          {claimedCodes.length > 0 && (
-            <span className="voucher-claimed-counter">
-              {claimedCodes.length} of {availableCount} claimed
-            </span>
-          )}
-        </div>
-
-        {/* Voucher Cards List */}
-        <div className="voucher-list">
-          {activeVouchers.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "40px 16px", color: "#ad9a89", background: "rgba(255,255,255,0.03)", borderRadius: 16 }}>
-              <p style={{ margin: "0 0 8px", fontSize: 16, color: "#f6f0e6", fontWeight: 600 }}>No vouchers available right now</p>
-              <p style={{ margin: 0, fontSize: 13 }}>Check back soon for fresh seasonal offers and surprise discounts ♥</p>
-            </div>
-          ) : (
-            activeVouchers.map((voucher) => {
-            const isSelected = selectedVoucher?.code === voucher.code;
-            const isClaimed = claimedCodes.includes(voucher.code);
-            const isPercentage = voucher.discountType === "percentage";
-
-            return (
-              <div
-                key={voucher.id || voucher.code}
-                className={`voucher-card ${isSelected ? "is-selected" : ""}`}
-                onClick={() => handleSelectVoucher(voucher)}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isSelected}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleSelectVoucher(voucher);
-                  }
-                }}
-              >
-                <div className="voucher-card-top">
-                  <span className="voucher-code">{voucher.code}</span>
-                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                    {isClaimed && (
-                      <span className="voucher-badge-claimed">
-                        <Check size={10} /> Claimed
+                      <span className="coupon-serial-pill">
+                        TOKEN #{formatCouponSerial(coupon.serial)} / {TOTAL_COUPONS}
                       </span>
+                    </div>
+
+                    <div className="coupon-offer-hero">
+                      <div className="coupon-offer-value">{coupon.discountPercent}% OFF</div>
+                      <div className="coupon-offer-rule" aria-hidden="true" />
+                      <p className="coupon-offer-title">Flat 20% off your chocolate order</p>
+                      <p className="coupon-offer-fine">No minimum order · Small-batch in Hyderabad</p>
+                      <div className="coupon-signature">made with love by Laxmi ♥</div>
+                    </div>
+                  </div>
+
+                  <div className="coupon-tear-seam" aria-hidden="true">
+                    <span className="coupon-notch coupon-notch-left" />
+                    <div className="coupon-tear-line" />
+                    <span className="coupon-notch coupon-notch-right" />
+                  </div>
+
+                  <div className="coupon-ticket-stub">
+                    <span className="coupon-code-label">YOUR UNIQUE COUPON CODE</span>
+
+                    <div className="coupon-code-plaque">
+                      <span className="coupon-code-value" id="coupon-code-display">
+                        {coupon.code}
+                      </span>
+                      <button
+                        type="button"
+                        className={`coupon-inline-copy ${copied ? "is-copied" : ""}`}
+                        onClick={handleCopy}
+                        aria-label={`Copy coupon code ${coupon.code}`}
+                      >
+                        {copied ? <Check size={14} /> : <Copy size={14} />}
+                        <span>{copied ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+
+                    {coupon.status === "redeemed" ? (
+                      <div className="coupon-redeemed-banner">
+                        This coupon pass has already been marked redeemed.
+                      </div>
+                    ) : (
+                      <p className="coupon-stub-hint">
+                        Enter this code in your bag to apply a straight 20% discount.
+                      </p>
                     )}
-                    <span className="voucher-badge-available">Available</span>
                   </div>
                 </div>
+              </article>
+            </div>
 
-                <div
-                  className={`voucher-discount-text ${
-                    isPercentage ? "voucher-discount-green" : "voucher-discount-white"
-                  }`}
+            <div className="coupon-actions">
+              <div className="coupon-btn-row">
+                <button
+                  type="button"
+                  id="download-coupon-btn"
+                  className="coupon-btn-primary"
+                  onClick={handleDownload}
+                  disabled={downloading}
                 >
-                  {isPercentage ? `${voucher.discountValue}% OFF` : `₹${voucher.discountValue} OFF`}
-                </div>
+                  <Download size={17} />
+                  <span>{downloading ? "Saving Pass…" : "Download to Gallery"}</span>
+                </button>
 
-                <div className="voucher-terms">
-                  Minimum order ₹{voucher.minOrderAmount}
-                  {voucher.maxDiscount ? ` · Maximum discount ₹${voucher.maxDiscount}` : ""}
-                </div>
-
-                <div className="voucher-card-actions">
-                  <button
-                    type="button"
-                    className={`voucher-action-btn ${isSelected ? "btn-selected" : "btn-select"}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSelectVoucher(voucher);
-                    }}
-                  >
-                    {isSelected ? (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                        <Check size={12} /> Selected
-                      </span>
-                    ) : (
-                      "Select"
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`voucher-individual-claim-btn ${isClaimed ? "is-claimed" : ""}`}
-                    onClick={(e) => handleToggleClaim(voucher, e)}
-                  >
-                    {isClaimed ? "Claimed ✓" : "Claim"}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  id="copy-coupon-btn"
+                  className={`coupon-btn-secondary ${copied ? "is-copied" : ""}`}
+                  onClick={handleCopy}
+                >
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                  <span>{copied ? "Copied!" : "Copy Code"}</span>
+                </button>
               </div>
-            );
-          })
-          )}
-        </div>
 
-        {/* Primary OK Action: Return to Store & Open Bag */}
-        <div className="voucher-bottom-actions">
-          <button
-            type="button"
-            className="voucher-cta-primary voucher-ok-btn"
-            onClick={handleContinueToStore}
-          >
-            <CheckCheck size={18} />
-            <span>
-              {selectedVoucher
-                ? `OK, Use ${selectedVoucher.code} & Continue to Store`
-                : "OK, Continue to Store"}
-            </span>
-          </button>
+              <Link href="/?openCart=true" className="coupon-shop-cta">
+                <ShoppingBag size={15} />
+                <span>Go to Bag & Enter Code</span>
+              </Link>
+            </div>
 
-          <Link href="/?openCart=true" className="voucher-cta-secondary">
-            <ShoppingBag size={15} />
-            <span>Open Chocolate Bag</span>
-          </Link>
-        </div>
+            <div className="coupon-feedback-note" role="status" aria-live="polite">
+              {feedbackMsg}
+            </div>
+
+            {remaining !== null && (
+              <div className="coupon-pool-meta">
+                <span className="coupon-pool-dot" aria-hidden="true" />
+                <span>
+                  {remaining} of {TOTAL_COUPONS} golden passes remaining
+                </span>
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </main>
   );
 }

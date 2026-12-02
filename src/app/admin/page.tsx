@@ -172,6 +172,31 @@ export default function AdminPage() {
   const [claimSearch, setClaimSearch] = useState("");
   const [isScratchingClaimId, setIsScratchingClaimId] = useState<string | null>(null);
 
+  // 500 Golden Coupons Pool state (guest flat 20% OFF tokens)
+  const [couponsPool, setCouponsPool] = useState<{
+    total: number;
+    claimedCount: number;
+    redeemedCount: number;
+    availableCount: number;
+    coupons: {
+      serial: number;
+      code: string;
+      discountPercent: number;
+      status: "available" | "claimed" | "redeemed";
+      claimedAt?: string;
+      redeemedAt?: string;
+    }[];
+  }>({
+    total: 500,
+    claimedCount: 0,
+    redeemedCount: 0,
+    availableCount: 500,
+    coupons: [],
+  });
+  const [couponPoolSearch, setCouponPoolSearch] = useState("");
+  const [couponPoolFilter, setCouponPoolFilter] = useState<"all" | "claimed" | "redeemed" | "available">("claimed");
+  const [updatingCouponCode, setUpdatingCouponCode] = useState<string | null>(null);
+
   // Site settings state (Footer contact links & sample dropdown options)
   const [siteSettings, setSiteSettings] = useState<{
     whatsapp: string;
@@ -353,7 +378,15 @@ export default function AdminPage() {
       const res = await fetch("/api/admin/products");
       const data = await res.json();
       if (data.products) {
-        setProducts(data.products.filter((p: any) => p.category !== "__settings__" && p.id !== "site_settings" && p.id !== "site_vouchers"));
+        setProducts(
+          data.products.filter(
+            (p: any) =>
+              p.category !== "__settings__" &&
+              p.id !== "site_settings" &&
+              p.id !== "site_vouchers" &&
+              p.id !== "site_coupons_500"
+          )
+        );
       }
     } catch (e) {
       console.error("Failed loading products", e);
@@ -395,6 +428,55 @@ export default function AdminPage() {
       console.error("Failed loading vouchers", e);
     }
     loadClaimedVouchers();
+    loadCoupons500();
+  }
+
+  async function loadCoupons500() {
+    try {
+      const res = await fetch("/api/admin/coupons");
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.coupons)) {
+        setCouponsPool(data);
+      }
+    } catch (e) {
+      console.error("Failed loading 500 coupons pool", e);
+    }
+  }
+
+  async function handleToggleCoupon500(code: string, action: "redeem" | "restore") {
+    setUpdatingCouponCode(code);
+    try {
+      const res = await fetch("/api/admin/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, action }),
+      });
+      if (res.ok) {
+        await loadCoupons500();
+      }
+    } catch (e) {
+      console.error("Failed updating coupon status", e);
+    } finally {
+      setUpdatingCouponCode(null);
+    }
+  }
+
+  function handleExportCoupons500Csv() {
+    const header = "Serial,Code,Discount,Status,ClaimedAt,RedeemedAt";
+    const rows = couponsPool.coupons.map(
+      (c) =>
+        `${String(c.serial).padStart(3, "0")},${c.code},${c.discountPercent}%,${c.status},${c.claimedAt || ""},${c.redeemedAt || ""}`
+    );
+    const csv = [header, ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "oiai-500-coupons.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 
   async function loadClaimedVouchers() {
@@ -1892,6 +1974,180 @@ export default function AdminPage() {
         {/* ================= TAB 5: VOUCHERS ================= */}
         {activeTab === "vouchers" && (
           <section>
+            {/* 500 Golden Coupons Pool (Guest Flat 20% OFF) */}
+            <div className="admin-card" style={{ marginBottom: 24, padding: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 18, color: "#dfc58b" }}>500 Golden Coupons Pool (20% OFF)</h2>
+                  <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#ad9a89" }}>
+                    Guest visitors at <code>/voucher</code> automatically receive a numbered token from this 500-coupon pool. Entering any valid code in the bag applies a flat 20% discount.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="admin-btn-gold"
+                  onClick={handleExportCoupons500Csv}
+                  style={{ whiteSpace: "nowrap" }}
+                >
+                  <Download size={14} />
+                  <span>Export All 500 CSV</span>
+                </button>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 16 }}>
+                <div style={{ padding: "12px 14px", borderRadius: 10, background: "#140c08", border: "1px solid rgba(223,197,139,0.18)" }}>
+                  <div style={{ fontSize: 11, color: "#ad9a89", textTransform: "uppercase" }}>Total Pool</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#f6f0e6", marginTop: 2 }}>{couponsPool.total}</div>
+                </div>
+                <div style={{ padding: "12px 14px", borderRadius: 10, background: "#140c08", border: "1px solid rgba(223,197,139,0.18)" }}>
+                  <div style={{ fontSize: 11, color: "#ad9a89", textTransform: "uppercase" }}>Issued / Claimed</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#dfc58b", marginTop: 2 }}>{couponsPool.claimedCount}</div>
+                </div>
+                <div style={{ padding: "12px 14px", borderRadius: 10, background: "#140c08", border: "1px solid rgba(223,197,139,0.18)" }}>
+                  <div style={{ fontSize: 11, color: "#ad9a89", textTransform: "uppercase" }}>Redeemed</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#4abd76", marginTop: 2 }}>{couponsPool.redeemedCount}</div>
+                </div>
+                <div style={{ padding: "12px 14px", borderRadius: 10, background: "#140c08", border: "1px solid rgba(223,197,139,0.18)" }}>
+                  <div style={{ fontSize: 11, color: "#ad9a89", textTransform: "uppercase" }}>Remaining</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#e6d5bc", marginTop: 2 }}>{couponsPool.availableCount}</div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
+                <input
+                  type="text"
+                  className="admin-input"
+                  style={{ flex: "1 1 220px", maxWidth: 320 }}
+                  value={couponPoolSearch}
+                  onChange={(e) => setCouponPoolSearch(e.target.value)}
+                  placeholder="Search coupon code (e.g. OIAI-...) or #001"
+                />
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {(["claimed", "redeemed", "available", "all"] as const).map((tabKey) => (
+                    <button
+                      key={tabKey}
+                      type="button"
+                      onClick={() => setCouponPoolFilter(tabKey)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        border: couponPoolFilter === tabKey ? "1px solid #dfc58b" : "1px solid rgba(223,197,139,0.22)",
+                        background: couponPoolFilter === tabKey ? "rgba(223,197,139,0.2)" : "#140c08",
+                        color: couponPoolFilter === tabKey ? "#f6f0e6" : "#ad9a89",
+                        textTransform: "capitalize",
+                      }}
+                    >
+                      {tabKey}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="admin-table-wrapper" style={{ maxHeight: 340, overflowY: "auto" }}>
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Token #</th>
+                      <th>Coupon Code</th>
+                      <th>Discount</th>
+                      <th>Status</th>
+                      <th>Issued At</th>
+                      <th style={{ textAlign: "right" }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(() => {
+                      const q = couponPoolSearch.trim().toUpperCase();
+                      const filtered = couponsPool.coupons.filter((c) => {
+                        if (couponPoolFilter !== "all" && c.status !== couponPoolFilter) return false;
+                        if (!q) return true;
+                        const serialStr = `#${String(c.serial).padStart(3, "0")}`;
+                        return c.code.includes(q) || serialStr.includes(q) || String(c.serial) === q;
+                      });
+                      const visible = filtered.slice(0, 60);
+                      if (visible.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={6} style={{ textAlign: "center", padding: "28px 0", color: "#ad9a89" }}>
+                              {q ? "No coupon matches your search." : `No ${couponPoolFilter} coupons yet.`}
+                            </td>
+                          </tr>
+                        );
+                      }
+                      return visible.map((c) => (
+                        <tr key={c.code}>
+                          <td style={{ fontFamily: "monospace", color: "#ad9a89" }}>
+                            #{String(c.serial).padStart(3, "0")}
+                          </td>
+                          <td>
+                            <strong style={{ color: "#dfc58b", fontFamily: "monospace", letterSpacing: "0.06em" }}>
+                              {c.code}
+                            </strong>
+                          </td>
+                          <td style={{ color: "#00e676", fontWeight: 700 }}>{c.discountPercent}% OFF</td>
+                          <td>
+                            <span
+                              style={{
+                                display: "inline-block",
+                                padding: "3px 9px",
+                                borderRadius: 999,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                textTransform: "uppercase",
+                                background:
+                                  c.status === "redeemed"
+                                    ? "rgba(239, 68, 68, 0.16)"
+                                    : c.status === "claimed"
+                                    ? "rgba(223, 197, 139, 0.16)"
+                                    : "rgba(74, 189, 118, 0.14)",
+                                color:
+                                  c.status === "redeemed"
+                                    ? "#f87171"
+                                    : c.status === "claimed"
+                                    ? "#dfc58b"
+                                    : "#4abd76",
+                              }}
+                            >
+                              {c.status}
+                            </span>
+                          </td>
+                          <td style={{ fontSize: 12, color: "#ad9a89" }}>
+                            {c.claimedAt ? new Date(c.claimedAt).toLocaleString() : "—"}
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            {c.status === "redeemed" ? (
+                              <button
+                                type="button"
+                                className="admin-btn-secondary"
+                                disabled={updatingCouponCode === c.code}
+                                onClick={() => handleToggleCoupon500(c.code, "restore")}
+                                style={{ padding: "5px 10px", fontSize: 11.5 }}
+                              >
+                                Restore
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="admin-btn-gold"
+                                disabled={updatingCouponCode === c.code}
+                                onClick={() => handleToggleCoupon500(c.code, "redeem")}
+                                style={{ padding: "5px 10px", fontSize: 11.5 }}
+                              >
+                                Mark Redeemed
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ));
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <div className="admin-toolbar">
               <div className="admin-toolbar-left">
                 <div>

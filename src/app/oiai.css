@@ -5535,5 +5535,136 @@ body.intro-active { overflow:hidden !important; }
   overflow: hidden !important;
 }
 
+/* ── Simple Bag Coupon Input (Flat 20% OFF) ── */
+.cart-coupon-box {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(75, 30, 13, 0.045);
+  border: 1px solid rgba(75, 30, 13, 0.14);
+}
+
+.cart-coupon-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #79512d;
+  margin-bottom: 7px;
+}
+
+.cart-coupon-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.cart-coupon-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(75, 30, 13, 0.24);
+  background: #fffdf8;
+  color: #2d1008;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cart-coupon-input::placeholder {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  color: #9b7e63;
+}
+
+.cart-coupon-input:focus {
+  border-color: #4b1e0d;
+  box-shadow: 0 0 0 2px rgba(75, 30, 13, 0.12);
+}
+
+.cart-coupon-apply-btn {
+  height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9px;
+  background: #4b1e0d;
+  color: #fbf3e2;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.cart-coupon-apply-btn:hover:not(:disabled) {
+  background: #2d1008;
+}
+
+.cart-coupon-apply-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.cart-coupon-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(24, 128, 66, 0.1);
+  border: 1px solid rgba(24, 128, 66, 0.34);
+}
+
+.cart-coupon-applied-text {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #156636;
+  letter-spacing: 0.04em;
+}
+
+.cart-coupon-remove-btn {
+  border: none;
+  background: transparent;
+  color: #8f2d22;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.cart-coupon-remove-btn:hover {
+  background: rgba(143, 45, 34, 0.1);
+}
+
+.cart-coupon-msg {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  min-height: 0;
+}
+
+.cart-coupon-msg:empty {
+  display: none;
+}
+
+.cart-coupon-msg.is-error {
+  color: #b0352b;
+}
+
+.cart-coupon-msg.is-success {
+  color: #156636;
+}
+
+
 
 
