@@ -10,12 +10,14 @@ create table if not exists public.coupon_tokens (
   status text not null default 'available', -- 'available' | 'claimed' | 'redeemed'
   claimed_at timestamptz,
   claim_method text,
+  claimed_by text,
   redeemed_at timestamptz,
   created_at timestamptz not null default timezone('utc'::text, now())
 );
 
 create index if not exists idx_coupon_tokens_status on public.coupon_tokens(status, serial);
 create index if not exists idx_coupon_tokens_code on public.coupon_tokens(code);
+create index if not exists idx_coupon_tokens_claimed_by on public.coupon_tokens(claimed_by);
 
 alter table public.coupon_tokens enable row level security;
 

@@ -10,6 +10,7 @@ import "@/app/voucher.css";
 interface LiveCoupon {
   code: string;
   discountPercent: number;
+  status?: "available" | "claimed" | "redeemed";
 }
 
 async function copyCodeToClipboard(code: string): Promise<boolean> {
@@ -42,56 +43,72 @@ export default function VoucherPage() {
   const [soldOut, setSoldOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [coupon, setCoupon] = useState<LiveCoupon | null>(null);
+  const [ownedByMe, setOwnedByMe] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
   const [busyAction, setBusyAction] = useState<"copy" | "download" | null>(null);
-  const [lastClaimed, setLastClaimed] = useState<{ code: string; action: "copy" | "download" } | null>(null);
-  const [reCopied, setReCopied] = useState(false);
+  const [copiedFlash, setCopiedFlash] = useState(false);
+  const [downloadedFlash, setDownloadedFlash] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string>("");
 
   const ticketRef = useRef<HTMLDivElement | null>(null);
   const currentCodeRef = useRef<string | null>(null);
+  const ownedByMeRef = useRef<boolean>(false);
   const claimingRef = useRef<boolean>(false);
 
-  const applyCouponWithSwap = useCallback((next: LiveCoupon | null, isInitial = false) => {
-    if (!next) {
-      currentCodeRef.current = null;
-      setCoupon(null);
-      setSoldOut(true);
-      return;
-    }
+  const applyCouponState = useCallback(
+    (next: LiveCoupon | null, isOwned: boolean, isInitial = false) => {
+      if (!next) {
+        currentCodeRef.current = null;
+        ownedByMeRef.current = false;
+        setOwnedByMe(false);
+        setCoupon(null);
+        setSoldOut(true);
+        return;
+      }
 
-    const prevCode = currentCodeRef.current;
-    currentCodeRef.current = next.code;
-    setSoldOut(false);
+      const prevCode = currentCodeRef.current;
+      currentCodeRef.current = next.code;
+      ownedByMeRef.current = isOwned;
+      setOwnedByMe(isOwned);
+      setSoldOut(false);
 
-    if (!isInitial && prevCode && prevCode !== next.code) {
-      setIsSwapping(true);
-      setCoupon(next);
-      window.setTimeout(() => setIsSwapping(false), 520);
-    } else {
-      setCoupon(next);
-    }
-  }, []);
+      if (!isInitial && prevCode && prevCode !== next.code) {
+        setIsSwapping(true);
+        setCoupon(next);
+        window.setTimeout(() => setIsSwapping(false), 520);
+      } else {
+        setCoupon(next);
+      }
+    },
+    []
+  );
 
-  const fetchLiveAvailable = useCallback(
+  const fetchLiveCoupon = useCallback(
     async (isInitial = false) => {
-      if (claimingRef.current) return;
+      // Once this user has claimed their own coupon, NEVER swap it away on background polls
+      if (claimingRef.current || (!isInitial && ownedByMeRef.current)) return;
+
       try {
-        const res = await fetch("/api/coupons/current", { cache: "no-store" });
+        const res = await fetch("/api/coupons/current", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
         const data = await res.json();
 
         if (data?.soldOut) {
-          applyCouponWithSwap(null, isInitial);
+          applyCouponState(null, false, isInitial);
           if (isInitial) setLoading(false);
           return;
         }
 
         if (res.ok && data?.coupon?.code) {
-          applyCouponWithSwap(
+          applyCouponState(
             {
               code: data.coupon.code,
               discountPercent: data.coupon.discountPercent || 20,
+              status: data.coupon.status,
             },
+            Boolean(data.ownedByMe),
             isInitial
           );
           setError(null);
@@ -106,41 +123,39 @@ export default function VoucherPage() {
         if (isInitial) setLoading(false);
       }
     },
-    [applyCouponWithSwap]
+    [applyCouponState]
   );
 
-  // 1. Initial load + Realtime subscription + fast 2s live sync across concurrent users
+  // Initial load + Realtime subscription + fast 2s sync ONLY while this visitor hasn't claimed yet
   useEffect(() => {
-    fetchLiveAvailable(true);
+    fetchLiveCoupon(true);
 
-    // Supabase Realtime listener: triggers immediately when another visitor claims a token
     const channel = supabase
       .channel("oiai-live-coupon-pool")
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "products", filter: "id=eq.site_coupons_500" },
         () => {
-          fetchLiveAvailable(false);
+          if (!ownedByMeRef.current) fetchLiveCoupon(false);
         }
       )
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "coupon_tokens" },
         () => {
-          fetchLiveAvailable(false);
+          if (!ownedByMeRef.current) fetchLiveCoupon(false);
         }
       )
       .subscribe();
 
-    // Lightweight 2s fallback poll so multi-user swaps are instant even if Realtime is disabled
     const intervalId = window.setInterval(() => {
-      if (!document.hidden && !claimingRef.current) {
-        fetchLiveAvailable(false);
+      if (!document.hidden && !claimingRef.current && !ownedByMeRef.current) {
+        fetchLiveCoupon(false);
       }
     }, 2000);
 
     const onVisibility = () => {
-      if (!document.hidden) fetchLiveAvailable(false);
+      if (!document.hidden && !ownedByMeRef.current) fetchLiveCoupon(false);
     };
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -153,7 +168,7 @@ export default function VoucherPage() {
         // ignore cleanup error
       }
     };
-  }, [fetchLiveAvailable]);
+  }, [fetchLiveCoupon]);
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (e.pointerType !== "mouse" || !ticketRef.current) return;
@@ -176,80 +191,70 @@ export default function VoucherPage() {
     setFeedbackMsg("");
 
     try {
-      const res = await fetch("/api/coupons/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: coupon.code, action }),
-      });
-      const data = await res.json();
+      let finalCode = coupon.code;
+      let finalDiscount = coupon.discountPercent || 20;
 
-      if (data?.soldOut || !res.ok || !data?.claimedCoupon?.code) {
-        if (data?.soldOut) {
-          applyCouponWithSwap(null);
-        } else {
-          setFeedbackMsg(data?.error || "Could not reserve this token right now. Please try again.");
+      // If this user has NOT yet locked their token in Supabase, claim it atomically now.
+      // If they ALREADY own it (e.g., copied first, now downloading), keep the exact same token!
+      if (!ownedByMeRef.current) {
+        const res = await fetch("/api/coupons/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ code: coupon.code, action }),
+        });
+        const data = await res.json();
+
+        if (data?.soldOut || !res.ok || !data?.claimedCoupon?.code) {
+          if (data?.soldOut) {
+            applyCouponState(null, false);
+          } else {
+            setFeedbackMsg(data?.error || "Could not reserve this token right now. Please try again.");
+          }
+          return;
         }
-        return;
-      }
 
-      const claimedCode: string = data.claimedCoupon.code;
-      const discountPercent: number = data.claimedCoupon.discountPercent || 20;
+        finalCode = data.claimedCoupon.code;
+        finalDiscount = data.claimedCoupon.discountPercent || 20;
 
-      // Save the user's claimed token locally for convenience (e.g. reference)
-      try {
-        localStorage.setItem(
-          "oiai_last_claimed_coupon",
-          JSON.stringify({ code: claimedCode, discountPercent, action })
+        // Lock the card onto THIS user's claimed token (it will NOT rotate away for them!)
+        applyCouponState(
+          {
+            code: finalCode,
+            discountPercent: finalDiscount,
+            status: data.claimedCoupon.status || "claimed",
+          },
+          true
         );
-      } catch {
-        // ignore
       }
-
-      setLastClaimed({ code: claimedCode, action });
 
       if (action === "copy") {
-        const copiedOk = await copyCodeToClipboard(claimedCode);
+        const copiedOk = await copyCodeToClipboard(finalCode);
+        setCopiedFlash(true);
+        window.setTimeout(() => setCopiedFlash(false), 2400);
         setFeedbackMsg(
           copiedOk
-            ? `Copied ${claimedCode}! Enter it in your bag for 20% OFF.`
-            : `Your token is ${claimedCode} — tap copy below to paste in your bag.`
+            ? `Copied ${finalCode}! Enter it in your bag for 20% OFF.`
+            : `Your token is ${finalCode} — select and copy to paste in your bag.`
         );
       } else {
         const outcome = await saveCouponImageToGallery({
-          code: claimedCode,
-          discountPercent,
+          code: finalCode,
+          discountPercent: finalDiscount,
         });
+        setDownloadedFlash(true);
+        window.setTimeout(() => setDownloadedFlash(false), 2600);
         setFeedbackMsg(
           outcome === "shared"
-            ? `Pass ${claimedCode} ready — tap 'Save Image' to save to Photos.`
-            : `Saved ${claimedCode} to your Downloads / Gallery!`
+            ? `Pass ${finalCode} ready — tap 'Save Image' to save to Photos.`
+            : `Saved ${finalCode} to your Downloads / Gallery!`
         );
-      }
-
-      // Immediately replace the on-screen card with the next fresh token
-      if (data.nextCoupon?.code) {
-        applyCouponWithSwap({
-          code: data.nextCoupon.code,
-          discountPercent: data.nextCoupon.discountPercent || 20,
-        });
-      } else {
-        applyCouponWithSwap(null);
       }
     } catch {
       setFeedbackMsg("Something went wrong. Please try again.");
     } finally {
       claimingRef.current = false;
       setBusyAction(null);
-    }
-  }
-
-  async function handleReCopyLast() {
-    if (!lastClaimed) return;
-    const ok = await copyCodeToClipboard(lastClaimed.code);
-    if (ok) {
-      setReCopied(true);
-      setFeedbackMsg(`Copied ${lastClaimed.code}! Paste it in your bag for 20% OFF.`);
-      window.setTimeout(() => setReCopied(false), 2200);
     }
   }
 
@@ -337,7 +342,9 @@ export default function VoucherPage() {
                         </div>
                       </div>
 
-                      <span className="coupon-serial-pill">GOLDEN PASS</span>
+                      <span className="coupon-serial-pill">
+                        {ownedByMe ? "YOUR PASS" : "GOLDEN PASS"}
+                      </span>
                     </div>
 
                     <div className="coupon-offer-hero">
@@ -364,19 +371,25 @@ export default function VoucherPage() {
                       </span>
                       <button
                         type="button"
-                        className="coupon-inline-copy"
+                        className={`coupon-inline-copy ${copiedFlash ? "is-copied" : ""}`}
                         onClick={() => claimAndPerform("copy")}
                         disabled={busyAction !== null}
                         aria-label={`Copy coupon code ${coupon.code}`}
                       >
-                        <Copy size={14} />
-                        <span>{busyAction === "copy" ? "…" : "Copy"}</span>
+                        {copiedFlash ? <Check size={14} /> : <Copy size={14} />}
+                        <span>{busyAction === "copy" ? "…" : copiedFlash ? "Copied" : "Copy"}</span>
                       </button>
                     </div>
 
-                    <p className="coupon-stub-hint">
-                      Enter this code in your bag to apply a straight 20% discount.
-                    </p>
+                    {coupon.status === "redeemed" ? (
+                      <div className="coupon-redeemed-banner">
+                        This coupon pass has already been redeemed.
+                      </div>
+                    ) : (
+                      <p className="coupon-stub-hint">
+                        Enter this code in your bag to apply a straight 20% discount.
+                      </p>
+                    )}
                   </div>
                 </div>
               </article>
@@ -391,42 +404,33 @@ export default function VoucherPage() {
                   onClick={() => claimAndPerform("download")}
                   disabled={busyAction !== null}
                 >
-                  <Download size={17} />
-                  <span>{busyAction === "download" ? "Saving Pass…" : "Download to Gallery"}</span>
+                  {downloadedFlash ? <Check size={17} /> : <Download size={17} />}
+                  <span>
+                    {busyAction === "download"
+                      ? "Saving Pass…"
+                      : downloadedFlash
+                      ? "Saved to Gallery"
+                      : "Download to Gallery"}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   id="copy-coupon-btn"
-                  className="coupon-btn-secondary"
+                  className={`coupon-btn-secondary ${copiedFlash ? "is-copied" : ""}`}
                   onClick={() => claimAndPerform("copy")}
                   disabled={busyAction !== null}
                 >
-                  <Copy size={16} />
-                  <span>{busyAction === "copy" ? "Copying…" : "Copy Code"}</span>
+                  {copiedFlash ? <Check size={16} /> : <Copy size={16} />}
+                  <span>
+                    {busyAction === "copy"
+                      ? "Copying…"
+                      : copiedFlash
+                      ? "Copied!"
+                      : "Copy Code"}
+                  </span>
                 </button>
               </div>
-
-              {lastClaimed && (
-                <div className="coupon-claimed-tray" id="coupon-claimed-tray">
-                  <div className="coupon-claimed-tray-info">
-                    <span className="coupon-claimed-tray-label">
-                      {lastClaimed.action === "download" ? "SAVED TO GALLERY" : "YOUR COPIED TOKEN"}
-                    </span>
-                    <strong className="coupon-claimed-tray-code" id="last-claimed-code">
-                      {lastClaimed.code}
-                    </strong>
-                  </div>
-                  <button
-                    type="button"
-                    className={`coupon-inline-copy ${reCopied ? "is-copied" : ""}`}
-                    onClick={handleReCopyLast}
-                  >
-                    {reCopied ? <Check size={13} /> : <Copy size={13} />}
-                    <span>{reCopied ? "Copied" : "Copy again"}</span>
-                  </button>
-                </div>
-              )}
 
               <Link href="/?openCart=true" className="coupon-shop-cta">
                 <ShoppingBag size={15} />

@@ -16,6 +16,7 @@ export interface StoredTokenEntry {
   status: CouponStatus;
   claimedAt?: string;
   claimMethod?: "copy" | "download";
+  claimedBy?: string;
   redeemedAt?: string;
 }
 
@@ -28,6 +29,7 @@ export interface EnrichedCoupon extends BaseCoupon {
   status: CouponStatus;
   claimedAt?: string;
   claimMethod?: "copy" | "download";
+  claimedBy?: string;
   redeemedAt?: string;
 }
 
@@ -77,7 +79,7 @@ export async function getAllTokensFromSupabase(): Promise<{
   if (useDedicated) {
     const { data, error } = await supabase
       .from("coupon_tokens")
-      .select("serial, code, discount_percent, status, claimed_at, claim_method, redeemed_at")
+      .select("serial, code, discount_percent, status, claimed_at, claim_method, claimed_by, redeemed_at")
       .order("serial", { ascending: true });
 
     if (!error && Array.isArray(data) && data.length > 0) {
@@ -93,6 +95,7 @@ export async function getAllTokensFromSupabase(): Promise<{
             : "available",
         claimedAt: row.claimed_at || undefined,
         claimMethod: row.claim_method || undefined,
+        claimedBy: row.claimed_by || undefined,
         redeemedAt: row.redeemed_at || undefined,
       }));
       return { tokens, updatedAt: new Date().toISOString() };
@@ -118,7 +121,6 @@ export async function getAllTokensFromSupabase(): Promise<{
         };
       }
 
-      // Migrate legacy compact `records` format to full 500-token array stored in Supabase
       const migrated = buildFreshTokens().map((tok) => {
         const rec = parsed.records?.[tok.code];
         if (!rec) return tok;
@@ -136,7 +138,6 @@ export async function getAllTokensFromSupabase(): Promise<{
     }
   }
 
-  // First-time seed: write all 500 tokens into Supabase
   const fresh = buildFreshTokens();
   const savedAt = await persistTokensRow(fresh);
   return { tokens: fresh, updatedAt: savedAt };
@@ -186,12 +187,16 @@ async function persistTokensRow(
 }
 
 /**
- * Returns the current next available (unclaimed) token WITHOUT claiming it yet.
- * Multiple users see this token until one copies or downloads it, at which point
- * it is claimed and everyone immediately receives the next available token.
+ * If `visitorId` (or `claimedCodeCookie`) already owns a claimed token in Supabase,
+ * ALWAYS return that exact same token (`ownedByMe: true`) so the card stays the same for them.
+ * Otherwise return the next live `available` token (`ownedByMe: false`) without claiming it yet.
  */
-export async function getCurrentAvailableCoupon(): Promise<{
+export async function getCurrentAvailableCoupon(
+  visitorId?: string,
+  claimedCodeCookie?: string
+): Promise<{
   soldOut: boolean;
+  ownedByMe: boolean;
   coupon?: EnrichedCoupon;
   remaining: number;
   total: number;
@@ -199,11 +204,49 @@ export async function getCurrentAvailableCoupon(): Promise<{
 }> {
   const { tokens, updatedAt } = await getAllTokensFromSupabase();
   const available = tokens.filter((t) => t.status === "available");
-  const next = available[0];
 
+  // 1. Check if this visitor already claimed a token
+  if (visitorId) {
+    const owned = tokens.find((t) => t.claimedBy === visitorId && t.status !== "available");
+    if (owned) {
+      return {
+        soldOut: false,
+        ownedByMe: true,
+        coupon: owned,
+        remaining: available.length,
+        total: TOTAL_COUPONS,
+        updatedAt,
+      };
+    }
+  }
+
+  // 2. Fallback check by claimed-code cookie if present and still claimed/redeemed
+  if (claimedCodeCookie) {
+    const normalizedCookie = claimedCodeCookie.trim().toUpperCase();
+    const matched = tokens.find(
+      (t) =>
+        t.code === normalizedCookie &&
+        t.status !== "available" &&
+        (!t.claimedBy || !visitorId || t.claimedBy === visitorId)
+    );
+    if (matched) {
+      return {
+        soldOut: false,
+        ownedByMe: true,
+        coupon: matched,
+        remaining: available.length,
+        total: TOTAL_COUPONS,
+        updatedAt,
+      };
+    }
+  }
+
+  // 3. Otherwise serve the current next available token to preview
+  const next = available[0];
   if (!next) {
     return {
       soldOut: true,
+      ownedByMe: false,
       remaining: 0,
       total: TOTAL_COUPONS,
       updatedAt,
@@ -212,6 +255,7 @@ export async function getCurrentAvailableCoupon(): Promise<{
 
   return {
     soldOut: false,
+    ownedByMe: false,
     coupon: next,
     remaining: available.length,
     total: TOTAL_COUPONS,
@@ -220,18 +264,22 @@ export async function getCurrentAvailableCoupon(): Promise<{
 }
 
 /**
- * Atomically claims `requestedCode` when a user copies or downloads it,
- * and returns both the claimed token and the next fresh available token.
- * If another user claimed `requestedCode` a split second earlier, automatically
- * claims the next available unclaimed token instead so 2 users NEVER get the same code.
+ * Atomically claims a token for `visitorId` when they click Copy or Download:
+ * - If this visitor ALREADY owns a token, returns that EXACT SAME token without burning another one.
+ * - If this visitor is claiming for the first time, locks `requestedCode` (or the next unclaimed token
+ *   if another user grabbed it a split second earlier) to `visitorId` in Supabase.
+ * - Other visitors immediately see the next available token instead.
  */
-export async function claimCouponAndAdvance(
-  requestedCode?: string,
-  action: "copy" | "download" = "copy"
+export async function claimCouponForVisitor(
+  requestedCode: string | undefined,
+  action: "copy" | "download",
+  visitorId: string,
+  claimedCodeCookie?: string
 ): Promise<{
   soldOut: boolean;
+  ownedByMe: boolean;
   claimedCoupon?: EnrichedCoupon;
-  nextCoupon?: EnrichedCoupon | null;
+  alreadyOwned?: boolean;
   wasReplaced?: boolean;
   remaining: number;
   total: number;
@@ -241,9 +289,40 @@ export async function claimCouponAndAdvance(
   const useDedicated = await hasDedicatedTokensTable();
 
   if (useDedicated) {
+    // 1. Check if this visitor already owns a token
+    const { data: existingOwned } = await supabase
+      .from("coupon_tokens")
+      .select("serial, code, discount_percent, status, claimed_at, claim_method, claimed_by, redeemed_at")
+      .eq("claimed_by", visitorId)
+      .neq("status", "available")
+      .limit(1)
+      .maybeSingle();
+
+    if (existingOwned) {
+      const nextRes = await getCurrentAvailableCoupon();
+      return {
+        soldOut: false,
+        ownedByMe: true,
+        alreadyOwned: true,
+        claimedCoupon: {
+          serial: Number(existingOwned.serial),
+          code: String(existingOwned.code).toUpperCase(),
+          discountPercent: Number(existingOwned.discount_percent) || COUPON_DISCOUNT_PERCENT,
+          status: existingOwned.status === "redeemed" ? "redeemed" : "claimed",
+          claimedAt: existingOwned.claimed_at || undefined,
+          claimMethod: existingOwned.claim_method || action,
+          claimedBy: existingOwned.claimed_by || visitorId,
+          redeemedAt: existingOwned.redeemed_at || undefined,
+        },
+        wasReplaced: false,
+        remaining: nextRes.remaining,
+        total: TOTAL_COUPONS,
+      };
+    }
+
     const nowIso = new Date().toISOString();
 
-    // 1. Try to atomically claim requestedCode if still available
+    // 2. Try to atomically claim requestedCode if still available
     if (normalizedReq) {
       const { data: claimedRow } = await supabase
         .from("coupon_tokens")
@@ -251,16 +330,19 @@ export async function claimCouponAndAdvance(
           status: "claimed",
           claimed_at: nowIso,
           claim_method: action,
+          claimed_by: visitorId,
         })
         .eq("code", normalizedReq)
         .eq("status", "available")
-        .select("serial, code, discount_percent, status, claimed_at, claim_method")
+        .select("serial, code, discount_percent, status, claimed_at, claim_method, claimed_by")
         .maybeSingle();
 
       if (claimedRow) {
         const nextRes = await getCurrentAvailableCoupon();
         return {
           soldOut: false,
+          ownedByMe: true,
+          alreadyOwned: false,
           claimedCoupon: {
             serial: Number(claimedRow.serial),
             code: String(claimedRow.code).toUpperCase(),
@@ -268,8 +350,8 @@ export async function claimCouponAndAdvance(
             status: "claimed",
             claimedAt: claimedRow.claimed_at || nowIso,
             claimMethod: action,
+            claimedBy: visitorId,
           },
-          nextCoupon: nextRes.coupon || null,
           wasReplaced: false,
           remaining: nextRes.remaining,
           total: TOTAL_COUPONS,
@@ -277,7 +359,7 @@ export async function claimCouponAndAdvance(
       }
     }
 
-    // 2. Otherwise atomically claim the first available row (retry up to 5 times on contention)
+    // 3. Otherwise atomically claim the first available row
     for (let attempt = 0; attempt < 5; attempt++) {
       const { data: candidate } = await supabase
         .from("coupon_tokens")
@@ -288,7 +370,7 @@ export async function claimCouponAndAdvance(
         .maybeSingle();
 
       if (!candidate?.code) {
-        return { soldOut: true, remaining: 0, total: TOTAL_COUPONS };
+        return { soldOut: true, ownedByMe: false, remaining: 0, total: TOTAL_COUPONS };
       }
 
       const { data: claimedRow } = await supabase
@@ -297,16 +379,19 @@ export async function claimCouponAndAdvance(
           status: "claimed",
           claimed_at: nowIso,
           claim_method: action,
+          claimed_by: visitorId,
         })
         .eq("code", candidate.code)
         .eq("status", "available")
-        .select("serial, code, discount_percent, status, claimed_at, claim_method")
+        .select("serial, code, discount_percent, status, claimed_at, claim_method, claimed_by")
         .maybeSingle();
 
       if (claimedRow) {
         const nextRes = await getCurrentAvailableCoupon();
         return {
           soldOut: false,
+          ownedByMe: true,
+          alreadyOwned: false,
           claimedCoupon: {
             serial: Number(claimedRow.serial),
             code: String(claimedRow.code).toUpperCase(),
@@ -314,8 +399,8 @@ export async function claimCouponAndAdvance(
             status: "claimed",
             claimedAt: claimedRow.claimed_at || nowIso,
             claimMethod: action,
+            claimedBy: visitorId,
           },
-          nextCoupon: nextRes.coupon || null,
           wasReplaced: Boolean(normalizedReq && normalizedReq !== String(claimedRow.code).toUpperCase()),
           remaining: nextRes.remaining,
           total: TOTAL_COUPONS,
@@ -323,14 +408,51 @@ export async function claimCouponAndAdvance(
       }
     }
 
-    return { soldOut: true, remaining: 0, total: TOTAL_COUPONS };
+    return { soldOut: true, ownedByMe: false, remaining: 0, total: TOTAL_COUPONS };
   }
 
-  // Products-row optimistic concurrency loop (up to 6 retries on simultaneous clicks)
+  // Products-row optimistic concurrency loop
   for (let attempt = 0; attempt < 6; attempt++) {
     const { tokens, updatedAt } = await getAllTokensFromSupabase();
-    const nowIso = new Date().toISOString();
+    const availableCount = tokens.filter((t) => t.status === "available").length;
 
+    // 1. Check if this visitor already owns a token in Supabase
+    const owned = tokens.find((t) => t.claimedBy === visitorId && t.status !== "available");
+    if (owned) {
+      return {
+        soldOut: false,
+        ownedByMe: true,
+        alreadyOwned: true,
+        claimedCoupon: owned,
+        wasReplaced: false,
+        remaining: availableCount,
+        total: TOTAL_COUPONS,
+      };
+    }
+
+    if (claimedCodeCookie) {
+      const cookieUpper = claimedCodeCookie.trim().toUpperCase();
+      const matched = tokens.find(
+        (t) =>
+          t.code === cookieUpper &&
+          t.status !== "available" &&
+          (!t.claimedBy || t.claimedBy === visitorId)
+      );
+      if (matched) {
+        return {
+          soldOut: false,
+          ownedByMe: true,
+          alreadyOwned: true,
+          claimedCoupon: matched,
+          wasReplaced: false,
+          remaining: availableCount,
+          total: TOTAL_COUPONS,
+        };
+      }
+    }
+
+    // 2. Claim requestedCode if still available, else claim next available
+    const nowIso = new Date().toISOString();
     let targetIdx = -1;
     let wasReplaced = false;
 
@@ -350,49 +472,61 @@ export async function claimCouponAndAdvance(
     }
 
     if (targetIdx < 0) {
-      return { soldOut: true, remaining: 0, total: TOTAL_COUPONS };
+      return { soldOut: true, ownedByMe: false, remaining: 0, total: TOTAL_COUPONS };
     }
 
     const updatedTokens = tokens.map((t, idx) =>
       idx === targetIdx
-        ? { ...t, status: "claimed" as const, claimedAt: nowIso, claimMethod: action }
+        ? {
+            ...t,
+            status: "claimed" as const,
+            claimedAt: nowIso,
+            claimMethod: action,
+            claimedBy: visitorId,
+          }
         : t
     );
 
     try {
       await persistTokensRow(updatedTokens, updatedAt);
       const claimedCoupon = updatedTokens[targetIdx]!;
-      const remainingList = updatedTokens.filter((t) => t.status === "available");
+      const nextRemaining = updatedTokens.filter((t) => t.status === "available").length;
       return {
         soldOut: false,
+        ownedByMe: true,
+        alreadyOwned: false,
         claimedCoupon,
-        nextCoupon: remainingList[0] || null,
         wasReplaced,
-        remaining: remainingList.length,
+        remaining: nextRemaining,
         total: TOTAL_COUPONS,
       };
     } catch (err) {
       if (err instanceof Error && err.message === "CONFLICT") {
-        continue; // Another user wrote at the same millisecond — retry immediately
+        continue;
       }
       throw err;
     }
   }
 
-  // Final fallback without strict timestamp guard if high burst
   const { tokens } = await getAllTokensFromSupabase();
   const idx = tokens.findIndex((t) => t.status === "available");
-  if (idx < 0) return { soldOut: true, remaining: 0, total: TOTAL_COUPONS };
+  if (idx < 0) return { soldOut: true, ownedByMe: false, remaining: 0, total: TOTAL_COUPONS };
   const nowIso = new Date().toISOString();
-  tokens[idx] = { ...tokens[idx]!, status: "claimed", claimedAt: nowIso, claimMethod: action };
+  tokens[idx] = {
+    ...tokens[idx]!,
+    status: "claimed",
+    claimedAt: nowIso,
+    claimMethod: action,
+    claimedBy: visitorId,
+  };
   await persistTokensRow(tokens);
-  const remainingList = tokens.filter((t) => t.status === "available");
   return {
     soldOut: false,
+    ownedByMe: true,
+    alreadyOwned: false,
     claimedCoupon: tokens[idx],
-    nextCoupon: remainingList[0] || null,
     wasReplaced: Boolean(normalizedReq && normalizedReq !== tokens[idx]!.code),
-    remaining: remainingList.length,
+    remaining: tokens.filter((t) => t.status === "available").length,
     total: TOTAL_COUPONS,
   };
 }
@@ -463,7 +597,7 @@ export async function setCouponStatus(
     const updateData =
       action === "redeem"
         ? { status: "redeemed", redeemed_at: nowIso }
-        : { status: "available", claimed_at: null, claim_method: null, redeemed_at: null };
+        : { status: "available", claimed_at: null, claim_method: null, claimed_by: null, redeemed_at: null };
     const { error } = await supabase.from("coupon_tokens").update(updateData).eq("code", code);
     if (error) return { success: false, error: error.message };
     return {
@@ -525,41 +659,4 @@ export async function getCouponsPoolOverview(): Promise<{
     availableCount: TOTAL_COUPONS - (claimedOnly + redeemedCount),
     coupons: tokens,
   };
-}
-
-/**
- * Explicitly initializes/seeds all 500 tokens into Supabase.
- */
-export async function seedAll500TokensInSupabase(reset = false): Promise<{
-  seeded: number;
-  available: number;
-}> {
-  const supabase = getSupabaseAdmin();
-  const useDedicated = await hasDedicatedTokensTable();
-
-  if (useDedicated) {
-    const rows = COUPONS_500.map((c) => ({
-      serial: c.serial,
-      code: c.code,
-      discount_percent: c.discountPercent,
-      status: "available",
-    }));
-    const { error } = await supabase
-      .from("coupon_tokens")
-      .upsert(rows, { onConflict: "code", ignoreDuplicates: !reset });
-    if (error) throw error;
-    const overview = await getCouponsPoolOverview();
-    return { seeded: TOTAL_COUPONS, available: overview.availableCount };
-  }
-
-  if (reset) {
-    const fresh = buildFreshTokens();
-    await persistTokensRow(fresh);
-    return { seeded: TOTAL_COUPONS, available: TOTAL_COUPONS };
-  }
-
-  const { tokens } = await getAllTokensFromSupabase();
-  await persistTokensRow(tokens);
-  const available = tokens.filter((t) => t.status === "available").length;
-  return { seeded: tokens.length, available };
 }
