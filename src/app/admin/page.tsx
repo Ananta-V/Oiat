@@ -117,61 +117,6 @@ export default function AdminPage() {
   const [productSearch, setProductSearch] = useState("");
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
-  // Vouchers state
-  const [vouchers, setVouchers] = useState<{
-    id: string;
-    code: string;
-    discountType: "percentage" | "fixed";
-    discountValue: number;
-    minOrderAmount: number;
-    maxDiscount?: number | null;
-    maxClaims?: number | null;
-    claimsCount?: number;
-    description?: string;
-    isActive: boolean;
-    usageCount?: number;
-    createdAt?: string;
-  }[]>([]);
-  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
-  const [editingVoucher, setEditingVoucher] = useState<{
-    id: string;
-    code: string;
-    discountType: "percentage" | "fixed";
-    discountValue: number;
-    minOrderAmount: number;
-    maxDiscount?: number | null;
-    maxClaims?: number | null;
-    claimsCount?: number;
-    description?: string;
-    isActive: boolean;
-  } | null>(null);
-  const [isSavingVoucher, setIsSavingVoucher] = useState(false);
-  const [voucherForm, setVoucherForm] = useState({
-    code: "",
-    discountType: "percentage" as "percentage" | "fixed",
-    discountValue: 20,
-    minOrderAmount: 499,
-    maxDiscount: 200 as number | null,
-    maxClaims: 30 as number | null,
-    description: "",
-    isActive: true,
-  });
-
-  // Claimed vouchers state
-  const [claimedVouchers, setClaimedVouchers] = useState<{
-    id: string;
-    customerName: string;
-    customerEmail: string;
-    voucherCode: string;
-    discountSummary: string;
-    claimedAt: string;
-    status: "active" | "scratched";
-    scratchedAt?: string;
-    notes?: string;
-  }[]>([]);
-  const [claimSearch, setClaimSearch] = useState("");
-  const [isScratchingClaimId, setIsScratchingClaimId] = useState<string | null>(null);
-
   // 500 Golden Coupons Pool state (guest flat 20% OFF tokens)
   const [couponsPool, setCouponsPool] = useState<{
     total: number;
@@ -184,6 +129,7 @@ export default function AdminPage() {
       discountPercent: number;
       status: "available" | "claimed" | "redeemed";
       claimedAt?: string;
+      claimMethod?: "copy" | "download";
       redeemedAt?: string;
     }[];
   }>({
@@ -196,6 +142,9 @@ export default function AdminPage() {
   const [couponPoolSearch, setCouponPoolSearch] = useState("");
   const [couponPoolFilter, setCouponPoolFilter] = useState<"all" | "claimed" | "redeemed" | "available">("claimed");
   const [updatingCouponCode, setUpdatingCouponCode] = useState<string | null>(null);
+  const [quickRedeemCode, setQuickRedeemCode] = useState("");
+  const [quickRedeemStatus, setQuickRedeemStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [isQuickRedeeming, setIsQuickRedeeming] = useState(false);
 
   // Site settings state (Footer contact links & sample dropdown options)
   const [siteSettings, setSiteSettings] = useState<{
@@ -270,7 +219,7 @@ export default function AdminPage() {
       loadProducts();
       loadOrders();
       loadFeedbacks();
-      loadVouchers();
+      loadCoupons500();
     }, 5000);
     return () => clearInterval(interval);
   }, [isAuthenticated]);
@@ -291,7 +240,7 @@ export default function AdminPage() {
       } else {
         setStats(data.stats);
       }
-      await Promise.all([loadProducts(), loadOrders(), loadFeedbacks(), loadSettings(), loadVouchers()]);
+      await Promise.all([loadProducts(), loadOrders(), loadFeedbacks(), loadSettings(), loadCoupons500()]);
     } catch (err) {
       console.error(err);
       setIsAuthenticated(false);
@@ -417,20 +366,6 @@ export default function AdminPage() {
     }
   }
 
-  async function loadVouchers() {
-    try {
-      const res = await fetch("/api/admin/vouchers");
-      const data = await res.json();
-      if (data.vouchers) {
-        setVouchers(data.vouchers);
-      }
-    } catch (e) {
-      console.error("Failed loading vouchers", e);
-    }
-    loadClaimedVouchers();
-    loadCoupons500();
-  }
-
   async function loadCoupons500() {
     try {
       const res = await fetch("/api/admin/coupons");
@@ -461,11 +396,38 @@ export default function AdminPage() {
     }
   }
 
+  async function handleQuickRedeemCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = quickRedeemCode.trim().toUpperCase();
+    if (!clean) return;
+    setIsQuickRedeeming(true);
+    setQuickRedeemStatus(null);
+    try {
+      const res = await fetch("/api/admin/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean, action: "redeem" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setQuickRedeemStatus({ type: "err", text: data.error || `Coupon ${clean} not found.` });
+      } else {
+        setQuickRedeemStatus({ type: "ok", text: `${clean} scratched off & marked redeemed ✓` });
+        setQuickRedeemCode("");
+        await loadCoupons500();
+      }
+    } catch {
+      setQuickRedeemStatus({ type: "err", text: "Network error while updating coupon." });
+    } finally {
+      setIsQuickRedeeming(false);
+    }
+  }
+
   function handleExportCoupons500Csv() {
-    const header = "Serial,Code,Discount,Status,ClaimedAt,RedeemedAt";
+    const header = "Serial,Code,Discount,Status,Via,ClaimedAt,RedeemedAt";
     const rows = couponsPool.coupons.map(
       (c) =>
-        `${String(c.serial).padStart(3, "0")},${c.code},${c.discountPercent}%,${c.status},${c.claimedAt || ""},${c.redeemedAt || ""}`
+        `${String(c.serial).padStart(3, "0")},${c.code},${c.discountPercent}%,${c.status},${c.claimMethod || ""},${c.claimedAt || ""},${c.redeemedAt || ""}`
     );
     const csv = [header, ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -477,189 +439,6 @@ export default function AdminPage() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }
-
-  async function loadClaimedVouchers() {
-    try {
-      const res = await fetch("/api/admin/vouchers/claims");
-      const data = await res.json();
-      if (data.claims) {
-        setClaimedVouchers(data.claims);
-      }
-    } catch (e) {
-      console.error("Failed loading claimed vouchers", e);
-    }
-  }
-
-  async function handleScratchClaim(claim: {
-    id: string;
-    customerName: string;
-    customerEmail: string;
-    voucherCode: string;
-  }) {
-    if (!confirm(`Scratch off voucher ${claim.voucherCode} for ${claim.customerName} (${claim.customerEmail})? This marks it as redeemed so it cannot be used again.`)) {
-      return;
-    }
-
-    setIsScratchingClaimId(claim.id);
-    // Optimistic UI update so numbers sync instantly
-    setClaimedVouchers((prev) =>
-      prev.map((c) =>
-        c.id === claim.id
-          ? { ...c, status: "scratched", scratchedAt: new Date().toISOString(), notes: `Scratched off for ${claim.customerName}` }
-          : c
-      )
-    );
-
-    try {
-      const res = await fetch("/api/admin/vouchers/claims", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: claim.id,
-          action: "scratch",
-          notes: `Scratched off for ${claim.customerName}`,
-        }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to scratch off voucher.");
-      }
-
-      await Promise.all([loadClaimedVouchers(), loadVouchers()]);
-    } catch (err: unknown) {
-      await loadClaimedVouchers();
-      alert(err instanceof Error ? err.message : "Error scratching off voucher.");
-    } finally {
-      setIsScratchingClaimId(null);
-    }
-  }
-
-  async function handleRestoreClaim(claim: {
-    id: string;
-    customerName: string;
-    customerEmail: string;
-    voucherCode: string;
-  }) {
-    setIsScratchingClaimId(claim.id);
-    // Optimistic UI update
-    setClaimedVouchers((prev) =>
-      prev.map((c) => (c.id === claim.id ? { ...c, status: "active", scratchedAt: undefined } : c))
-    );
-
-    try {
-      const res = await fetch("/api/admin/vouchers/claims", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: claim.id, action: "restore" }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to restore voucher.");
-      }
-
-      await Promise.all([loadClaimedVouchers(), loadVouchers()]);
-    } catch (err: unknown) {
-      await loadClaimedVouchers();
-      alert(err instanceof Error ? err.message : "Error restoring voucher.");
-    } finally {
-      setIsScratchingClaimId(null);
-    }
-  }
-
-  function handleOpenCreateVoucher() {
-    setEditingVoucher(null);
-    setVoucherForm({
-      code: `OOPS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-      discountType: "percentage",
-      discountValue: 20,
-      minOrderAmount: 499,
-      maxDiscount: 200,
-      maxClaims: 30,
-      description: "20% OFF on handcrafted chocolates",
-      isActive: true,
-    });
-    setIsVoucherModalOpen(true);
-  }
-
-  function handleOpenEditVoucher(v: any) {
-    setEditingVoucher(v);
-    setVoucherForm({
-      code: v.code,
-      discountType: v.discountType,
-      discountValue: v.discountValue,
-      minOrderAmount: v.minOrderAmount,
-      maxDiscount: v.maxDiscount || null,
-      maxClaims: v.maxClaims ?? 30,
-      description: v.description || "",
-      isActive: v.isActive,
-    });
-    setIsVoucherModalOpen(true);
-  }
-
-  async function handleSaveVoucher(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSavingVoucher(true);
-
-    try {
-      const method = editingVoucher ? "PUT" : "POST";
-      const payload = editingVoucher
-        ? { id: editingVoucher.id, ...voucherForm }
-        : voucherForm;
-
-      const res = await fetch("/api/admin/vouchers", {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to save voucher.");
-      }
-
-      await loadVouchers();
-      setIsVoucherModalOpen(false);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to save voucher.";
-      alert(msg);
-    } finally {
-      setIsSavingVoucher(false);
-    }
-  }
-
-  async function handleToggleVoucher(v: any) {
-    try {
-      await fetch("/api/admin/vouchers", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: v.id, isActive: !v.isActive }),
-      });
-      await loadVouchers();
-    } catch (err) {
-      console.error("Failed toggling voucher", err);
-    }
-  }
-
-  async function handleDeleteVoucher(v: any) {
-    if (!confirm(`Are you sure you want to delete voucher ${v.code}?`)) return;
-
-    // Optimistically remove from state immediately
-    setVouchers((prev) =>
-      prev.filter((item) => item.id !== v.id && item.code.toUpperCase() !== v.code.toUpperCase())
-    );
-
-    try {
-      await fetch(`/api/admin/vouchers?id=${encodeURIComponent(v.id)}&code=${encodeURIComponent(v.code)}`, {
-        method: "DELETE",
-      });
-      await Promise.all([loadVouchers(), loadClaimedVouchers()]);
-    } catch (err) {
-      console.error("Failed deleting voucher", err);
-      await loadVouchers();
-    }
   }
 
   async function handleLogin(e: React.FormEvent) {
@@ -1179,8 +958,10 @@ export default function AdminPage() {
             }}
           >
             <Tag size={17} />
-            <span>Vouchers &amp; Claims</span>
-            <span className="admin-drawer-badge">{vouchers.length}</span>
+            <span>Golden Coupons</span>
+            <span className="admin-drawer-badge">
+              {couponsPool.claimedCount}/{couponsPool.total}
+            </span>
           </button>
         </div>
 
@@ -1254,6 +1035,24 @@ export default function AdminPage() {
             <div className="admin-stat-value">{stats ? stats.totalFeedback : feedbacks.length}</div>
             <div className="admin-stat-sub">Customer reviews</div>
           </div>
+
+          <div
+            className="admin-stat-card"
+            onClick={() => setActiveTab("vouchers")}
+            style={{ cursor: "pointer" }}
+            title="View 500 Golden Coupons Pool"
+          >
+            <div className="admin-stat-label">
+              <span>Golden Coupons</span>
+              <Tag size={16} />
+            </div>
+            <div className="admin-stat-value">
+              {couponsPool.claimedCount} <span style={{ fontSize: 14, color: "#ad9a89", fontWeight: 600 }}>/ {couponsPool.total}</span>
+            </div>
+            <div className="admin-stat-sub">
+              {couponsPool.redeemedCount} redeemed · {couponsPool.availableCount} left
+            </div>
+          </div>
         </div>
 
         {/* TABS - Strictly 3 Tabs */}
@@ -1303,8 +1102,10 @@ export default function AdminPage() {
             onClick={() => setActiveTab("vouchers")}
           >
             <Tag size={15} />
-            <span>Vouchers</span>
-            <span className="admin-tab-count">{vouchers.length}</span>
+            <span>Golden Coupons</span>
+            <span className="admin-tab-count">
+              {couponsPool.claimedCount}/{couponsPool.total}
+            </span>
           </button>
         </div>
 
@@ -1971,30 +1772,88 @@ export default function AdminPage() {
           </section>
         )}
 
-        {/* ================= TAB 5: VOUCHERS ================= */}
+        {/* ================= TAB 5: GOLDEN COUPONS (500 POOL) ================= */}
         {activeTab === "vouchers" && (
           <section>
-            {/* 500 Golden Coupons Pool (Guest Flat 20% OFF) */}
-            <div className="admin-card" style={{ marginBottom: 24, padding: 20 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
+            <div className="admin-card" style={{ padding: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap", marginBottom: 18 }}>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: 18, color: "#dfc58b" }}>500 Golden Coupons Pool (20% OFF)</h2>
+                  <h2 style={{ margin: 0, fontSize: 19, color: "#dfc58b" }}>500 Golden Coupons Pool (Flat 20% OFF)</h2>
                   <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#ad9a89" }}>
-                    Guest visitors at <code>/voucher</code> automatically receive a numbered token from this 500-coupon pool. Entering any valid code in the bag applies a flat 20% discount.
+                    Guest visitors at <code>/voucher</code> claim a locked 20% OFF token via Copy or Download. Paste any token from a WhatsApp order below to scratch it off.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="admin-btn-gold"
-                  onClick={handleExportCoupons500Csv}
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  <Download size={14} />
-                  <span>Export All 500 CSV</span>
-                </button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="admin-btn-secondary"
+                    onClick={loadCoupons500}
+                    style={{ whiteSpace: "nowrap" }}
+                  >
+                    <RefreshCw size={14} />
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn-gold"
+                    onClick={handleExportCoupons500Csv}
+                    style={{ whiteSpace: "nowrap" }}
+                  >
+                    <Download size={14} />
+                    <span>Export All 500 CSV</span>
+                  </button>
+                </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 16 }}>
+              {/* Quick Scratch-Off Bar for WhatsApp Orders */}
+              <form
+                onSubmit={handleQuickRedeemCoupon}
+                style={{
+                  display: "flex",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "rgba(223, 197, 139, 0.06)",
+                  border: "1px solid rgba(223, 197, 139, 0.24)",
+                  marginBottom: 18,
+                }}
+              >
+                <div style={{ flex: "1 1 220px" }}>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={quickRedeemCode}
+                    onChange={(e) => setQuickRedeemCode(e.target.value.toUpperCase())}
+                    placeholder="Paste WhatsApp token to redeem (e.g. OIAI-KJWAM)"
+                    style={{ textTransform: "uppercase", margin: 0, fontFamily: "monospace", letterSpacing: "0.06em" }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="admin-btn-gold"
+                  disabled={isQuickRedeeming || !quickRedeemCode.trim()}
+                  style={{ whiteSpace: "nowrap", height: 42 }}
+                >
+                  <Check size={14} />
+                  <span>{isQuickRedeeming ? "Redeeming…" : "Scratch Off / Redeem"}</span>
+                </button>
+                {quickRedeemStatus && (
+                  <div
+                    style={{
+                      width: "100%",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: quickRedeemStatus.type === "ok" ? "#4abd76" : "#ff8b8b",
+                    }}
+                  >
+                    {quickRedeemStatus.text}
+                  </div>
+                )}
+              </form>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 18 }}>
                 <div style={{ padding: "12px 14px", borderRadius: 10, background: "#140c08", border: "1px solid rgba(223,197,139,0.18)" }}>
                   <div style={{ fontSize: 11, color: "#ad9a89", textTransform: "uppercase" }}>Total Pool</div>
                   <div style={{ fontSize: 22, fontWeight: 800, color: "#f6f0e6", marginTop: 2 }}>{couponsPool.total}</div>
@@ -2023,36 +1882,43 @@ export default function AdminPage() {
                   placeholder="Search coupon code (e.g. OIAI-...) or #001"
                 />
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {(["claimed", "redeemed", "available", "all"] as const).map((tabKey) => (
+                  {(
+                    [
+                      { key: "claimed", label: `Claimed (${Math.max(0, couponsPool.claimedCount - couponsPool.redeemedCount)})` },
+                      { key: "redeemed", label: `Redeemed (${couponsPool.redeemedCount})` },
+                      { key: "available", label: `Available (${couponsPool.availableCount})` },
+                      { key: "all", label: `All (${couponsPool.total})` },
+                    ] as const
+                  ).map((item) => (
                     <button
-                      key={tabKey}
+                      key={item.key}
                       type="button"
-                      onClick={() => setCouponPoolFilter(tabKey)}
+                      onClick={() => setCouponPoolFilter(item.key)}
                       style={{
                         padding: "6px 12px",
                         borderRadius: 999,
                         fontSize: 12,
                         fontWeight: 700,
                         cursor: "pointer",
-                        border: couponPoolFilter === tabKey ? "1px solid #dfc58b" : "1px solid rgba(223,197,139,0.22)",
-                        background: couponPoolFilter === tabKey ? "rgba(223,197,139,0.2)" : "#140c08",
-                        color: couponPoolFilter === tabKey ? "#f6f0e6" : "#ad9a89",
-                        textTransform: "capitalize",
+                        border: couponPoolFilter === item.key ? "1px solid #dfc58b" : "1px solid rgba(223,197,139,0.22)",
+                        background: couponPoolFilter === item.key ? "rgba(223,197,139,0.2)" : "#140c08",
+                        color: couponPoolFilter === item.key ? "#f6f0e6" : "#ad9a89",
                       }}
                     >
-                      {tabKey}
+                      {item.label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="admin-table-wrapper" style={{ maxHeight: 340, overflowY: "auto" }}>
+              <div className="admin-table-wrapper" style={{ maxHeight: 460, overflowY: "auto" }}>
                 <table className="admin-table">
                   <thead>
                     <tr>
                       <th>Token #</th>
                       <th>Coupon Code</th>
                       <th>Discount</th>
+                      <th>Via</th>
                       <th>Status</th>
                       <th>Issued At</th>
                       <th style={{ textAlign: "right" }}>Action</th>
@@ -2067,11 +1933,11 @@ export default function AdminPage() {
                         const serialStr = `#${String(c.serial).padStart(3, "0")}`;
                         return c.code.includes(q) || serialStr.includes(q) || String(c.serial) === q;
                       });
-                      const visible = filtered.slice(0, 60);
+                      const visible = filtered.slice(0, 100);
                       if (visible.length === 0) {
                         return (
                           <tr>
-                            <td colSpan={6} style={{ textAlign: "center", padding: "28px 0", color: "#ad9a89" }}>
+                            <td colSpan={7} style={{ textAlign: "center", padding: "32px 0", color: "#ad9a89" }}>
                               {q ? "No coupon matches your search." : `No ${couponPoolFilter} coupons yet.`}
                             </td>
                           </tr>
@@ -2083,11 +1949,22 @@ export default function AdminPage() {
                             #{String(c.serial).padStart(3, "0")}
                           </td>
                           <td>
-                            <strong style={{ color: "#dfc58b", fontFamily: "monospace", letterSpacing: "0.06em" }}>
+                            <strong
+                              style={{
+                                color: "#dfc58b",
+                                fontFamily: "monospace",
+                                letterSpacing: "0.06em",
+                                textDecoration: c.status === "redeemed" ? "line-through" : "none",
+                                opacity: c.status === "redeemed" ? 0.65 : 1,
+                              }}
+                            >
                               {c.code}
                             </strong>
                           </td>
                           <td style={{ color: "#00e676", fontWeight: 700 }}>{c.discountPercent}% OFF</td>
+                          <td style={{ fontSize: 12, color: "#cbb290", textTransform: "capitalize" }}>
+                            {c.claimMethod || "—"}
+                          </td>
                           <td>
                             <span
                               style={{
@@ -2115,7 +1992,12 @@ export default function AdminPage() {
                             </span>
                           </td>
                           <td style={{ fontSize: 12, color: "#ad9a89" }}>
-                            {c.claimedAt ? new Date(c.claimedAt).toLocaleString() : "—"}
+                            {c.claimedAt
+                              ? new Date(c.claimedAt).toLocaleString("en-IN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                })
+                              : "—"}
                           </td>
                           <td style={{ textAlign: "right" }}>
                             {c.status === "redeemed" ? (
@@ -2126,7 +2008,7 @@ export default function AdminPage() {
                                 onClick={() => handleToggleCoupon500(c.code, "restore")}
                                 style={{ padding: "5px 10px", fontSize: 11.5 }}
                               >
-                                Restore
+                                Restore to Pool
                               </button>
                             ) : (
                               <button
@@ -2142,317 +2024,6 @@ export default function AdminPage() {
                           </td>
                         </tr>
                       ));
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="admin-toolbar">
-              <div className="admin-toolbar-left">
-                <div>
-                  <h2 style={{ margin: 0, fontSize: 18, color: "#f6f0e6" }}>Promotions &amp; Vouchers</h2>
-                  <p style={{ margin: "2px 0 0", fontSize: 13, color: "#ad9a89" }}>
-                    Create and manage discount codes for your customers
-                  </p>
-                </div>
-              </div>
-
-              <div className="admin-toolbar-right">
-                <button
-                  type="button"
-                  className="admin-btn-primary"
-                  onClick={handleOpenCreateVoucher}
-                >
-                  <Plus size={15} />
-                  <span>New Voucher</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="admin-card">
-              <div className="admin-table-wrapper">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Voucher Code</th>
-                      <th>Type &amp; Discount</th>
-                      <th>Min Order</th>
-                      <th>Max Cap</th>
-                      <th>Claim Limit</th>
-                      <th>Description</th>
-                      <th>Status</th>
-                      <th style={{ textAlign: "right" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vouchers.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} style={{ textAlign: "center", padding: "40px 0", color: "#ad9a89" }}>
-                          No vouchers created yet. Click "New Voucher" above to add one.
-                        </td>
-                      </tr>
-                    ) : (
-                      vouchers.map((v) => (
-                        <tr key={v.id || v.code}>
-                          <td>
-                            <strong style={{ color: "#dfc58b", letterSpacing: "0.05em", fontFamily: "monospace", fontSize: 14 }}>
-                              {v.code}
-                            </strong>
-                          </td>
-                          <td>
-                            <span
-                              style={{
-                                color: v.discountType === "percentage" ? "#00e676" : "#f6f0e6",
-                                fontWeight: 700,
-                              }}
-                            >
-                              {v.discountType === "percentage" ? `${v.discountValue}% OFF` : `₹${v.discountValue} OFF`}
-                            </span>
-                          </td>
-                          <td>₹{v.minOrderAmount}</td>
-                          <td>{v.maxDiscount ? `₹${v.maxDiscount}` : "None"}</td>
-                          <td>
-                            {(() => {
-                              const limit = v.maxClaims;
-                              const matching = claimedVouchers.filter(
-                                (c) => c.voucherCode.toUpperCase() === v.code.toUpperCase()
-                              );
-                              const count = matching.length;
-                              const activeCount = matching.filter((c) => c.status === "active").length;
-                              const isExhausted = Boolean(limit && count >= limit);
-                              return (
-                                <div style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
-                                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                                    <span
-                                      style={{
-                                        fontFamily: "monospace",
-                                        fontWeight: 700,
-                                        fontSize: 12,
-                                        color: isExhausted ? "#ff8b8b" : "#dfc58b",
-                                      }}
-                                    >
-                                      {count} / {limit ?? "∞"}
-                                    </span>
-                                    {isExhausted && (
-                                      <span
-                                        style={{
-                                          fontSize: 10,
-                                          padding: "1px 6px",
-                                          borderRadius: 4,
-                                          background: "rgba(220, 53, 69, 0.2)",
-                                          color: "#ff8b8b",
-                                          fontWeight: 600,
-                                        }}
-                                      >
-                                        Full
-                                      </span>
-                                    )}
-                                  </div>
-                                  {count > 0 && (
-                                    <span style={{ fontSize: 10, color: "#8a7d70" }}>
-                                      {activeCount} active · {count - activeCount} redeemed
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })()}
-                          </td>
-                          <td style={{ color: "#ad9a89", fontSize: 12, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {v.description || "—"}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleVoucher(v)}
-                              className={`admin-badge ${v.isActive ? "admin-badge-success" : "admin-badge-neutral"}`}
-                              style={{ cursor: "pointer", border: "none" }}
-                            >
-                              {v.isActive ? "Active" : "Inactive"}
-                            </button>
-                          </td>
-                          <td style={{ textAlign: "right" }}>
-                            <div style={{ display: "inline-flex", gap: 8 }}>
-                              <button
-                                type="button"
-                                className="admin-btn-secondary"
-                                style={{ padding: "6px 10px", height: "auto" }}
-                                onClick={() => handleOpenEditVoucher(v)}
-                                title="Edit voucher"
-                              >
-                                <Edit size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                className="admin-btn-danger"
-                                style={{ padding: "6px 10px", height: "auto" }}
-                                onClick={() => handleDeleteVoucher(v)}
-                                title="Delete voucher"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* ================= SECTION: CLAIMED VOUCHERS ================= */}
-            <div className="admin-card" style={{ marginTop: 24 }}>
-              <div
-                className="admin-card-header"
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 12,
-                }}
-              >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <h3 style={{ margin: 0, fontSize: 16, color: "#f6f0e6" }}>Claimed Vouchers 🎟️</h3>
-                    <span className="admin-badge-gold">
-                      {claimedVouchers.filter((c) => c.status === "active").length} active claims
-                    </span>
-                  </div>
-                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "#ad9a89" }}>
-                    Active customer claims showing customer name, email, voucher code, and claimed date. Review their WhatsApp message and click <strong>&quot;Scratch Off ✂️&quot;</strong> to mark the voucher as redeemed so it cannot be used again.
-                  </p>
-                </div>
-
-                <div style={{ display: "flex", gap: 8, alignItems: "center", width: "100%", maxWidth: 360 }}>
-                  <input
-                    type="text"
-                    className="admin-search-input"
-                    placeholder="Search by name, email or code…"
-                    value={claimSearch}
-                    onChange={(e) => setClaimSearch(e.target.value)}
-                    style={{ width: "100%", height: 38 }}
-                  />
-                </div>
-              </div>
-
-              {/* TABLE OF CLAIMED VOUCHERS */}
-              <div className="admin-table-wrapper" style={{ marginTop: 14 }}>
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Customer Name</th>
-                      <th>Email</th>
-                      <th>Voucher Code</th>
-                      <th>Discount Terms</th>
-                      <th>Claimed Date</th>
-                      <th>Status</th>
-                      <th style={{ textAlign: "right" }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(() => {
-                      const filtered = claimedVouchers.filter((c) => {
-                        if (!claimSearch.trim()) return true;
-                        const q = claimSearch.toLowerCase();
-                        return (
-                          c.customerName.toLowerCase().includes(q) ||
-                          c.customerEmail.toLowerCase().includes(q) ||
-                          c.voucherCode.toLowerCase().includes(q)
-                        );
-                      });
-
-                      if (filtered.length === 0) {
-                        return (
-                          <tr>
-                            <td colSpan={7} style={{ textAlign: "center", padding: "28px 0", color: "#ad9a89" }}>
-                              {claimSearch ? "No claimed vouchers match your search." : "No customer claims yet. When users claim vouchers on /voucher, they will appear here."}
-                            </td>
-                          </tr>
-                        );
-                      }
-
-                      return filtered.map((c) => {
-                        const isScratched = c.status === "scratched";
-
-                        return (
-                          <tr key={c.id}>
-                            <td>
-                              <strong style={{ color: "#f6f0e6", fontSize: 13 }}>{c.customerName}</strong>
-                            </td>
-                            <td>
-                              <span style={{ color: "#dfc58b", fontFamily: "monospace", fontSize: 12 }}>
-                                {c.customerEmail}
-                              </span>
-                            </td>
-                            <td>
-                              <span
-                                style={{
-                                  display: "inline-block",
-                                  padding: "3px 8px",
-                                  borderRadius: 4,
-                                  fontFamily: "monospace",
-                                  fontWeight: 800,
-                                  fontSize: 12,
-                                  letterSpacing: 0.5,
-                                  background: isScratched ? "rgba(220, 53, 69, 0.15)" : "rgba(0, 200, 83, 0.15)",
-                                  color: isScratched ? "#ff8b8b" : "#00e676",
-                                  textDecoration: isScratched ? "line-through" : "none",
-                                }}
-                              >
-                                {c.voucherCode}
-                              </span>
-                            </td>
-                            <td style={{ color: "#ad9a89", fontSize: 12 }}>
-                              {c.discountSummary}
-                            </td>
-                            <td style={{ color: "#ad9a89", fontSize: 12 }}>
-                              {new Date(c.claimedAt).toLocaleString("en-IN", {
-                                dateStyle: "short",
-                                timeStyle: "short",
-                              })}
-                            </td>
-                            <td>
-                              {isScratched ? (
-                                <span className="admin-badge-scratched">
-                                  ✂️ Scratched Off
-                                </span>
-                              ) : (
-                                <span className="admin-badge-gold">
-                                  Active Claim
-                                </span>
-                              )}
-                            </td>
-                            <td style={{ textAlign: "right" }}>
-                              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                                {!isScratched ? (
-                                  <button
-                                    type="button"
-                                    className="admin-btn-scratch"
-                                    onClick={() => handleScratchClaim(c)}
-                                    disabled={isScratchingClaimId === c.id}
-                                    title="Scratch off this customer's voucher so it cannot be used again"
-                                  >
-                                    <span>{isScratchingClaimId === c.id ? "Scratching…" : "Scratch Off ✂️"}</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="admin-btn-secondary"
-                                    style={{ padding: "5px 10px", fontSize: 11, height: "auto" }}
-                                    onClick={() => handleRestoreClaim(c)}
-                                    disabled={isScratchingClaimId === c.id}
-                                    title="Restore voucher back to active"
-                                  >
-                                    ↺ Restore
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      });
                     })()}
                   </tbody>
                 </table>
@@ -3082,180 +2653,6 @@ export default function AdminPage() {
                   onClick={() => setEditingProduct(null)}
                 >
                   Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {/* ================= VOUCHER CREATE / EDIT MODAL ================= */}
-      {isVoucherModalOpen && (
-        <div className="admin-modal-backdrop" onClick={() => setIsVoucherModalOpen(false)}>
-          <div className="admin-modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-header">
-              <div>
-                <h3>{editingVoucher ? "Edit Voucher" : "Create New Voucher"}</h3>
-                <span style={{ fontSize: 13, color: "#ad9a89" }}>Configure customer discount terms</span>
-              </div>
-              <button
-                type="button"
-                className="admin-modal-close"
-                onClick={() => setIsVoucherModalOpen(false)}
-                style={{ position: "static" }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveVoucher} className="admin-login-form" style={{ marginTop: 16 }}>
-              <div className="admin-form-group">
-                <label>Voucher Code *</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input
-                    type="text"
-                    className="admin-input"
-                    value={voucherForm.code}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, code: e.target.value.toUpperCase() })}
-                    placeholder="e.g. OOPS-SPECIAL20"
-                    required
-                    style={{ textTransform: "uppercase" }}
-                  />
-                  <button
-                    type="button"
-                    className="admin-btn-secondary"
-                    style={{ whiteSpace: "nowrap", height: 46 }}
-                    onClick={() =>
-                      setVoucherForm({
-                        ...voucherForm,
-                        code: `OOPS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-                      })
-                    }
-                  >
-                    Generate
-                  </button>
-                </div>
-              </div>
-
-              <div className="admin-form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                <div className="admin-form-group">
-                  <label>Discount Type</label>
-                  <select
-                    className="admin-input"
-                    value={voucherForm.discountType}
-                    onChange={(e) =>
-                      setVoucherForm({
-                        ...voucherForm,
-                        discountType: e.target.value as "percentage" | "fixed",
-                      })
-                    }
-                  >
-                    <option value="percentage">Percentage (%)</option>
-                    <option value="fixed">Fixed Amount (₹)</option>
-                  </select>
-                </div>
-
-                <div className="admin-form-group">
-                  <label>
-                    {voucherForm.discountType === "percentage" ? "Discount % *" : "Discount ₹ *"}
-                  </label>
-                  <input
-                    type="number"
-                    className="admin-input"
-                    min="1"
-                    value={voucherForm.discountValue}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, discountValue: Number(e.target.value) })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="admin-form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                <div className="admin-form-group">
-                  <label>Min. Order Amount (₹)</label>
-                  <input
-                    type="number"
-                    className="admin-input"
-                    min="0"
-                    value={voucherForm.minOrderAmount}
-                    onChange={(e) => setVoucherForm({ ...voucherForm, minOrderAmount: Number(e.target.value) })}
-                    placeholder="0"
-                  />
-                </div>
-
-                <div className="admin-form-group">
-                  <label>Max. Discount Cap (₹)</label>
-                  <input
-                    type="number"
-                    className="admin-input"
-                    min="0"
-                    value={voucherForm.maxDiscount ?? ""}
-                    onChange={(e) =>
-                      setVoucherForm({
-                        ...voucherForm,
-                        maxDiscount: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                    placeholder="Optional (e.g. 200)"
-                    disabled={voucherForm.discountType === "fixed"}
-                  />
-                </div>
-              </div>
-
-              <div className="admin-form-group">
-                <label>Claim Limit (Max People who can claim) *</label>
-                <input
-                  type="number"
-                  className="admin-input"
-                  min="1"
-                  value={voucherForm.maxClaims ?? ""}
-                  onChange={(e) =>
-                    setVoucherForm({
-                      ...voucherForm,
-                      maxClaims: e.target.value ? Number(e.target.value) : null,
-                    })
-                  }
-                  placeholder="e.g. 30"
-                  required
-                />
-                <small style={{ fontSize: 11, color: "#ad9a89", marginTop: 4 }}>
-                  Total claim limit (e.g. 30). Once 30 people claim it, it automatically goes off.
-                </small>
-              </div>
-
-              <div className="admin-form-group">
-                <label>Description / Note</label>
-                <input
-                  type="text"
-                  className="admin-input"
-                  value={voucherForm.description}
-                  onChange={(e) => setVoucherForm({ ...voucherForm, description: e.target.value })}
-                  placeholder="e.g. 20% OFF on handcrafted chocolates"
-                />
-              </div>
-
-              <div className="admin-form-group" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <input
-                  type="checkbox"
-                  id="voucher-active-toggle"
-                  checked={voucherForm.isActive}
-                  onChange={(e) => setVoucherForm({ ...voucherForm, isActive: e.target.checked })}
-                  style={{ width: 18, height: 18, cursor: "pointer" }}
-                />
-                <label htmlFor="voucher-active-toggle" style={{ margin: 0, cursor: "pointer", textTransform: "none" }}>
-                  Active and claimable by customers
-                </label>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 16 }}>
-                <button
-                  type="button"
-                  className="admin-btn-secondary"
-                  onClick={() => setIsVoucherModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="admin-login-btn" style={{ width: "auto", padding: "0 24px" }} disabled={isSavingVoucher}>
-                  {isSavingVoucher ? "Saving..." : editingVoucher ? "Update Voucher" : "Create Voucher"}
                 </button>
               </div>
             </form>
