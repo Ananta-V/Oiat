@@ -562,7 +562,7 @@ export async function validateCouponCode(rawCode: string, subtotal = 0): Promise
       code,
       serial: base.serial,
       discount: 0,
-      message: "This coupon has already been redeemed.",
+      message: "This coupon code has already been used.",
     };
   }
 

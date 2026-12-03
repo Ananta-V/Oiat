@@ -508,6 +508,30 @@ export function initializeOiAI() {
     clearTimeout(showAnnouncement.timer);
     showAnnouncement.timer = setTimeout(() => $('#announcement-toast').classList.remove('show'), 2800);
   }
+  function revalidateStoredCoupon() {
+    const current = getAppliedCoupon();
+    if (!current) return;
+    fetch('/api/coupons/validate', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: current.code, subtotal: getCartTotals() }),
+    })
+      .then(res => res.json().then(data => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok || !data?.valid) {
+          localStorage.removeItem('oiai_coupon');
+          const msgEl = $('#cart-coupon-msg');
+          if (msgEl) {
+            msgEl.textContent = data?.message || 'This coupon code has already been used.';
+            msgEl.className = 'cart-coupon-msg is-error';
+          }
+          renderCart();
+          renderProducts();
+        }
+      })
+      .catch(() => {});
+  }
   function openCart() {
     closeMobileNav();
     $('#cart-drawer').classList.add('open');
@@ -515,6 +539,7 @@ export function initializeOiAI() {
     $('#cart-drawer').setAttribute('aria-hidden', 'false');
     document.body.classList.add('no-scroll');
     $('#cart-close').focus();
+    revalidateStoredCoupon();
   }
   function closeCart() {
     $('#cart-drawer').classList.remove('open');
@@ -1220,6 +1245,7 @@ export function initializeOiAI() {
     try {
       const res = await fetch('/api/coupons/validate', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: rawCode, subtotal: getCartTotals() }),
       });

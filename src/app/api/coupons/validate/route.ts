@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { validateCouponCode } from "@/lib/coupons-server";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
@@ -10,7 +11,12 @@ export async function POST(request: Request) {
     const subtotal = typeof body?.subtotal === "number" ? body.subtotal : 0;
 
     const result = await validateCouponCode(code, subtotal);
-    return NextResponse.json(result, { status: result.valid ? 200 : 400 });
+    return NextResponse.json(result, {
+      status: result.valid ? 200 : 400,
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    });
   } catch (err) {
     console.error("[POST /api/coupons/validate] Error:", err);
     return NextResponse.json(
