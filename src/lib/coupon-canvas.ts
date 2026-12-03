@@ -231,16 +231,12 @@ export async function renderCouponPngBlob(data: CouponCardRenderData): Promise<B
 
   ctx.fillStyle = "#f2e2c6";
   ctx.font = '600 32px "Manrope", system-ui, sans-serif';
-  ctx.fillText("Flat 20% off your chocolate order", W / 2, cardY + 602);
-
-  ctx.fillStyle = "rgba(221, 183, 120, 0.8)";
-  ctx.font = '500 23px "Manrope", system-ui, sans-serif';
-  ctx.fillText("No minimum order  ·  Small-batch handmade in Hyderabad", W / 2, cardY + 654);
+  ctx.fillText("Flat 20% off your chocolate order", W / 2, cardY + 616);
 
   // Handwritten note
   ctx.fillStyle = "#ddb778";
   ctx.font = '600 40px "Caveat", cursive, Georgia, serif';
-  ctx.fillText("made with love by Laxmi ♥", W / 2, cardY + 752);
+  ctx.fillText("made with love by Laxmi ♥", W / 2, cardY + 724);
   ctx.restore();
 
   // 6. Lower Stub: Coupon Code Plaque

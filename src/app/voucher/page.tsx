@@ -351,7 +351,6 @@ export default function VoucherPage() {
                       <div className="coupon-offer-value">{coupon.discountPercent}% OFF</div>
                       <div className="coupon-offer-rule" aria-hidden="true" />
                       <p className="coupon-offer-title">Flat 20% off your chocolate order</p>
-                      <p className="coupon-offer-fine">No minimum order · Small-batch in Hyderabad</p>
                       <div className="coupon-signature">made with love by Laxmi ♥</div>
                     </div>
                   </div>
