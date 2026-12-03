@@ -1464,9 +1464,9 @@ export function initializeOiAI() {
   renderProducts();
   renderCart();
 
-  // Load live products from database, prioritizing local canonical elements
+  // Load live products from database (admin edits & uploaded images take priority)
   if (typeof fetch === 'function') {
-    fetch('/api/products')
+    fetch('/api/products', { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data?.products) && data.products.length > 0) {
@@ -1474,6 +1474,12 @@ export function initializeOiAI() {
           const fallbackSlugMap = new Map(CANONICAL_ELEMENTS.map(f => [f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), f]));
           PRODUCTS = data.products.map((p: any, idx: number) => {
             const fb = fallbackMap.get(String(p.id)) || fallbackSlugMap.get(String(p.slug || '').toLowerCase()) || {};
+            const rawImg = typeof p.image === 'string' ? p.image.trim() : '';
+            const validImg =
+              rawImg.startsWith('/') ||
+              rawImg.startsWith('data:image/') ||
+              rawImg.startsWith('https://') ||
+              rawImg.startsWith('http://');
             return {
               id: p.id,
               name: p.name || fb.name || `Chocolate ${idx + 1}`,
@@ -1489,7 +1495,7 @@ export function initializeOiAI() {
               desc: p.description || fb.description || fb.desc || '',
               description: p.description || fb.description || fb.desc || '',
               notes: p.notes || fb.notes || '',
-              image: (p.image && p.image.startsWith('/')) ? p.image : (fb.image || fallbackPhoto),
+              image: validImg ? rawImg : (fb.image || fallbackPhoto),
               tint: fb.tint || '#a56842',
               variants: (Array.isArray(p.variants) && p.variants.length > 0) ? p.variants : (fb.variants || []),
             };

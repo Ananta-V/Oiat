@@ -3,6 +3,18 @@ import { getSupabaseAdmin, parseProductVariants } from "@/lib/supabase";
 import { FALLBACK_PRODUCTS } from "@/data/fallback-products";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function isValidImageUrl(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://")
+  );
+}
 
 export async function GET() {
   try {
@@ -10,21 +22,23 @@ export async function GET() {
     const { data, error } = await supabase
       .from("products")
       .select("*")
-      .eq("is_active", true)
       .order("id", { ascending: true });
 
     if (error || !data || data.length === 0) {
-      return NextResponse.json({
-        products: FALLBACK_PRODUCTS.map((p) => ({
-          ...p,
-          variants: parseProductVariants(p),
-        })),
-        source: "default",
-      });
+      return NextResponse.json(
+        {
+          products: FALLBACK_PRODUCTS.map((p) => ({
+            ...p,
+            variants: parseProductVariants(p),
+          })),
+          source: "default",
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
     }
 
-    // Filter out internal rows
-    const cleanSupabase = data.filter(
+    // Filter out internal settings rows
+    const nonSettingsRows = data.filter(
       (p: any) =>
         p.category !== "__settings__" &&
         p.id !== "site_settings" &&
@@ -32,27 +46,32 @@ export async function GET() {
         p.id !== "site_coupons_500"
     );
 
-    // Give priority to canonical element definitions in FALLBACK_PRODUCTS
-    // as Supabase data may be outdated or missing rich attributes.
+    // Track ALL ids present in Supabase (including inactive ones so deactivated items stay hidden)
     const fallbackMap = new Map(FALLBACK_PRODUCTS.map((p) => [String(p.id), p]));
     const fallbackSlugMap = new Map(FALLBACK_PRODUCTS.map((p) => [p.slug, p]));
     const seenFallbackIds = new Set<string>();
 
-    const mergedProducts = cleanSupabase.map((sp: any) => {
+    nonSettingsRows.forEach((sp: any) => {
+      const fb = fallbackMap.get(String(sp.id)) || fallbackSlugMap.get(sp.slug);
+      if (fb) seenFallbackIds.add(String(fb.id));
+    });
+
+    const activeSupabase = nonSettingsRows.filter((p: any) => p.is_active !== false);
+
+    const mergedProducts = activeSupabase.map((sp: any) => {
       const fb = fallbackMap.get(String(sp.id)) || fallbackSlugMap.get(sp.slug);
       if (!fb) {
         return {
           ...sp,
+          image: isValidImageUrl(sp.image) ? sp.image.trim() : "/images/oiai/photo-milkPralines-02cd3864aed0.jpg",
           weight: (sp.weight || "").split("~")[0].trim() || "Box of 6 pieces",
           variants: parseProductVariants(sp),
         };
       }
-      seenFallbackIds.add(String(fb.id));
       const combined = {
         ...fb, // Start with verified element defaults
-        ...sp, // Apply Supabase updates (such as admin edits)
-        // Ensure core media, descriptions and categories from local elements take priority if Supabase is stale or missing
-        image: sp.image && sp.image.startsWith("/") ? sp.image : fb.image,
+        ...sp, // Apply Supabase updates (admin edits always win!)
+        image: isValidImageUrl(sp.image) ? sp.image.trim() : fb.image,
         description: sp.description || fb.description,
         ingredients: sp.ingredients || fb.ingredients,
         notes: sp.notes || fb.notes,
@@ -69,7 +88,7 @@ export async function GET() {
       };
     });
 
-    // Ensure all canonical fallback chocolates are present even if missing in Supabase
+    // Only append canonical fallback chocolates that do not exist in Supabase at all
     FALLBACK_PRODUCTS.forEach((fb) => {
       if (!seenFallbackIds.has(String(fb.id))) {
         mergedProducts.push({
@@ -79,7 +98,10 @@ export async function GET() {
       }
     });
 
-    return NextResponse.json({ products: mergedProducts, source: "merged" });
+    return NextResponse.json(
+      { products: mergedProducts, source: "merged" },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
   } catch {
     return NextResponse.json({
       products: FALLBACK_PRODUCTS.map((p) => ({

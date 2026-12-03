@@ -4,6 +4,18 @@ import { getSupabaseAdmin, parseProductVariants } from "@/lib/supabase";
 import { FALLBACK_PRODUCTS } from "@/data/fallback-products";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function isValidImageUrl(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://")
+  );
+}
 
 export async function GET() {
   const isAuth = await checkAdminAuth();
@@ -59,7 +71,7 @@ export async function GET() {
       const combined = {
         ...fb,
         ...sp,
-        image: sp.image && sp.image.startsWith("/") ? sp.image : fb.image,
+        image: isValidImageUrl(sp.image) ? sp.image.trim() : fb.image,
         description: sp.description || fb.description,
         ingredients: sp.ingredients || fb.ingredients,
         notes: sp.notes || fb.notes,
