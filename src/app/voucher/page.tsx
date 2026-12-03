@@ -95,6 +95,9 @@ export default function VoucherPage() {
         });
         const data = await res.json();
 
+        // Guard again after async fetch in case a claim started/completed while this poll was in flight
+        if (claimingRef.current || (!isInitial && ownedByMeRef.current)) return;
+
         if (data?.soldOut) {
           applyCouponState(null, false, isInitial);
           if (isInitial) setLoading(false);
@@ -185,48 +188,47 @@ export default function VoucherPage() {
   }
 
   async function claimAndPerform(action: "copy" | "download") {
-    if (!coupon || claimingRef.current) return;
+    const requestedCode = currentCodeRef.current || coupon?.code;
+    if (!requestedCode || claimingRef.current) return;
     claimingRef.current = true;
     setBusyAction(action);
     setFeedbackMsg("");
 
     try {
-      let finalCode = coupon.code;
-      let finalDiscount = coupon.discountPercent || 20;
+      // Always confirm with the server before copying or generating the PNG.
+      // Idempotent for the same visitor (returns their exact locked code without burning another token),
+      // and guarantees the downloaded PNG ALWAYS matches the live authoritative token in Supabase.
+      const res = await fetch("/api/coupons/claim", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ code: requestedCode, action }),
+      });
+      const data = await res.json();
 
-      // If this user has NOT yet locked their token in Supabase, claim it atomically now.
-      // If they ALREADY own it (e.g., copied first, now downloading), keep the exact same token!
-      if (!ownedByMeRef.current) {
-        const res = await fetch("/api/coupons/claim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ code: coupon.code, action }),
-        });
-        const data = await res.json();
-
-        if (data?.soldOut || !res.ok || !data?.claimedCoupon?.code) {
-          if (data?.soldOut) {
-            applyCouponState(null, false);
-          } else {
-            setFeedbackMsg(data?.error || "Could not reserve this token right now. Please try again.");
-          }
-          return;
+      if (data?.soldOut || !res.ok || !data?.claimedCoupon?.code) {
+        if (data?.soldOut) {
+          applyCouponState(null, false);
+        } else {
+          setFeedbackMsg(data?.error || "Could not reserve this token right now. Please try again.");
         }
-
-        finalCode = data.claimedCoupon.code;
-        finalDiscount = data.claimedCoupon.discountPercent || 20;
-
-        // Lock the card onto THIS user's claimed token (it will NOT rotate away for them!)
-        applyCouponState(
-          {
-            code: finalCode,
-            discountPercent: finalDiscount,
-            status: data.claimedCoupon.status || "claimed",
-          },
-          true
-        );
+        return;
       }
+
+      const finalCode: string = data.claimedCoupon.code;
+      const finalDiscount: number = data.claimedCoupon.discountPercent || 20;
+      const wasReplaced: boolean = Boolean(data.wasReplaced);
+
+      // Lock the card onto THIS user's authoritative claimed token BEFORE copying or generating PNG
+      applyCouponState(
+        {
+          code: finalCode,
+          discountPercent: finalDiscount,
+          status: data.claimedCoupon.status || "claimed",
+        },
+        true
+      );
 
       if (action === "copy") {
         const copiedOk = await copyCodeToClipboard(finalCode);
@@ -234,7 +236,9 @@ export default function VoucherPage() {
         window.setTimeout(() => setCopiedFlash(false), 2400);
         setFeedbackMsg(
           copiedOk
-            ? `Copied ${finalCode}! Enter it in your bag for 20% OFF.`
+            ? wasReplaced
+              ? `That pass was just taken — copied your fresh pass ${finalCode}!`
+              : `Copied ${finalCode}! Enter it in your bag for 20% OFF.`
             : `Your token is ${finalCode} — select and copy to paste in your bag.`
         );
       } else {
@@ -247,6 +251,8 @@ export default function VoucherPage() {
         setFeedbackMsg(
           outcome === "shared"
             ? `Pass ${finalCode} ready — tap 'Save Image' to save to Photos.`
+            : wasReplaced
+            ? `That pass was just taken — saved your fresh pass ${finalCode} to Gallery!`
             : `Saved ${finalCode} to your Downloads / Gallery!`
         );
       }
