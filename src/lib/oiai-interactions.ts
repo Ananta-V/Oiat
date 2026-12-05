@@ -354,16 +354,21 @@ export function initializeOiAI() {
     PRODUCTS.forEach(p => updateCardQtyUI(p.id));
   }
 
+  function getRowCartKey(row: any) {
+    return row.cartKey || `${row.id}_${Number(row.pieces || 6)}`;
+  }
+
   function updateCartItemQty(cartKeyOrId: any, change: number) {
     const keyStr = String(cartKeyOrId);
-    const item = state.cart.find((row: any) => (row.cartKey === keyStr) || String(row.id) === keyStr);
+    const item = state.cart.find((row: any) => getRowCartKey(row) === keyStr || String(row.id) === keyStr);
     if (!item) return;
     const product = PRODUCTS.find(p => String(p.id) === String(item.id));
     if (!product) return;
 
+    item.cartKey = getRowCartKey(item);
     item.qty += change;
     if (item.qty <= 0) {
-      state.cart = state.cart.filter((row: any) => (row.cartKey || String(row.id)) !== keyStr);
+      state.cart = state.cart.filter((row: any) => getRowCartKey(row) !== keyStr && String(row.id) !== keyStr);
     } else if (item.qty > 99) {
       item.qty = 99;
     }
@@ -1205,7 +1210,7 @@ export function initializeOiAI() {
     }
     if (remove) {
       const key = String(remove.dataset.remove || '');
-      state.cart = state.cart.filter((row: any) => (row.cartKey || String(row.id)) !== key && String(row.id) !== key);
+      state.cart = state.cart.filter((row: any) => getRowCartKey(row) !== key && String(row.id) !== key);
       renderCart();
     }
   });
